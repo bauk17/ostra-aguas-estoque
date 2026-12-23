@@ -1,3 +1,4 @@
+use crate::sync::supabase::{SUPABASE_KEY, SUPABASE_URL};
 use tauri::{AppHandle, Emitter, Manager};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
@@ -30,8 +31,6 @@ const TABLES: [&str; 4] = [
 ];
 
 pub fn start_listener(app: AppHandle) {
-    dotenvy::dotenv().ok();
-
     tauri::async_runtime::spawn(async move {
         loop {
             match connect_and_listen(&app).await {
@@ -59,18 +58,12 @@ pub fn start_listener(app: AppHandle) {
 }
 
 async fn connect_and_listen(app: &AppHandle) -> Result<(), String> {
-    let supabase_url = std::env::var("SUPABASE_URL")
-        .map_err(|_| "SUPABASE_URL not set".to_string())?;
-
-    let supabase_key = std::env::var("SUPABASE_KEY")
-        .map_err(|_| "SUPABASE_KEY not set".to_string())?;
-
-    let project_ref = extract_project_ref(&supabase_url)?;
+    let project_ref = extract_project_ref(SUPABASE_URL)?;
 
     let websocket_url = format!(
         "wss://{}.supabase.co/realtime/v1/websocket?apikey={}&vsn=1.0.0",
         project_ref,
-        supabase_key
+        SUPABASE_KEY
     );
 
     println!(

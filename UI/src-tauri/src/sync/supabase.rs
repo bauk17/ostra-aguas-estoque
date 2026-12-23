@@ -9,6 +9,8 @@ use serde_json::Value;
 const PAGE_SIZE: &str = "1000";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+pub const SUPABASE_URL: &str = env!("SUPABASE_URL");
+pub const SUPABASE_KEY: &str = env!("SUPABASE_KEY");
 const FOREIGN_KEY_VIOLATION: &str = "23503";
 
 pub enum ResultadoExclusao {
@@ -29,14 +31,6 @@ pub struct SupabaseClient {
 
 impl SupabaseClient {
     pub fn new() -> Result<Self, String> {
-        dotenvy::dotenv().ok();
-
-        let base_url = std::env::var("SUPABASE_URL")
-            .map_err(|_| "SUPABASE_URL não configurada.".to_string())?;
-
-        let api_key = std::env::var("SUPABASE_KEY")
-            .map_err(|_| "SUPABASE_KEY não configurada.".to_string())?;
-
         let mut headers = HeaderMap::new();
         headers.insert("x-app-origin", HeaderValue::from_static("desktop"));
 
@@ -48,8 +42,8 @@ impl SupabaseClient {
 
         Ok(Self {
             client,
-            base_url,
-            api_key,
+            base_url: SUPABASE_URL.to_string(),
+            api_key: SUPABASE_KEY.to_string(),
         })
     }
 
