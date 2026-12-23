@@ -175,7 +175,7 @@ export default function AddPedidoModal({ open, onClose, onSuccess }: Props) {
       alert('Pedido registrado com sucesso!');
     } catch (error) {
       console.error('Erro ao salvar pedido:', error);
-      alert('Erro ao salvar pedido no banco de dados.');
+      alert(typeof error === 'string' ? error : 'Erro ao salvar pedido no banco de dados.');
     } finally {
       setLoading(false);
     }

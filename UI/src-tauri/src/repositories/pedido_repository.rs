@@ -45,9 +45,11 @@ impl PedidoRepository {
             "
             SELECT
                 p.id,
+                p.cliente_id,
                 c.nome AS cliente,
                 c.endereco AS endereco,
                 p.produto,
+                p.preco_unitario,
                 p.valor_total,
                 p.quantidade,
                 p.status,

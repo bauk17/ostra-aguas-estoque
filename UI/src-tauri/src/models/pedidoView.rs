@@ -6,11 +6,15 @@ pub struct PedidoView {
 
     pub id: String,
 
+    pub cliente_id: String,
+
     pub cliente: String,
 
     pub endereco: Option<String>,
 
     pub produto: String,
+
+    pub preco_unitario: f64,
 
     pub valor_total: f64,
 
@@ -35,11 +39,15 @@ impl PedidoView {
 
             id: row.get("id")?,
 
+            cliente_id: row.get("cliente_id")?,
+
             cliente: row.get("cliente")?,
 
             endereco: row.get("endereco")?,
 
             produto: row.get("produto")?,
+
+            preco_unitario: row.get("preco_unitario")?,
 
             valor_total: row.get("valor_total")?,
 

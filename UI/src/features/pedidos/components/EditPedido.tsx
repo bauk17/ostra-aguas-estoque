@@ -71,7 +71,7 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
           setCargas(dadosCargas);
           
           if (pedido) {
-            const clienteEncontrado = dadosClientes.find((c: Client) => c.id === pedido.cliente_id || c.nome === pedido.cliente);
+            const clienteEncontrado = dadosClientes.find((c: Client) => c.id === pedido.cliente_id);
             if (clienteEncontrado) {
               setSearchCliente(clienteEncontrado.nome);
               setFormData(prev => ({ ...prev, cliente_id: clienteEncontrado.id }));

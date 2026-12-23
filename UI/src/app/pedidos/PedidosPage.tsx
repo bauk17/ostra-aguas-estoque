@@ -26,7 +26,7 @@ import { listarPedidos, atualizarStatusPedido, deletarPedido } from "../../featu
 interface Pedido {
 
   id: string;
-  cliente_id?: string;
+  cliente_id: string;
   carga_id?: string | null;
   carga_produto?: string | null;
   cliente: string;
@@ -34,6 +34,7 @@ interface Pedido {
   endereco: string;
   produto: string;
   quantidade: number;
+  preco_unitario: number;
   valor_total: string;
   carga_created_at?: string | null;
   created_at: string;
@@ -282,6 +283,7 @@ const alterarStatus = async (
 
   } catch (err) {
     console.error(err);
+    alert(typeof err === 'string' ? err : 'Não foi possível alterar o status do pedido.');
   }
 };
 

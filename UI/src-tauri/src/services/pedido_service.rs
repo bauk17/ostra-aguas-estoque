@@ -149,6 +149,36 @@ fn ajustar_estoque_da_edicao(
     Ok(())
 }
 
+fn buscar_pedido_ou_falhar(
+    tx: &rusqlite::Transaction<'_>,
+    id: &str,
+) -> Result<Pedido> {
+    PedidoRepository::buscar_por_id_na_conexao(tx, id)?
+        .ok_or_else(|| erro_de_negocio("O pedido não foi encontrado."))
+}
+
+fn salvar_alteracao(
+    tx: &rusqlite::Transaction<'_>,
+    anterior: &Pedido,
+    atualizado: &Pedido,
+) -> Result<()> {
+    ajustar_estoque_da_edicao(tx, anterior, atualizado)?;
+
+    PedidoRepository::atualizar_na_transaction(tx, atualizado)?;
+
+    let payload = serde_json::to_value(atualizado)
+        .map_err(|e| erro_de_negocio(format!("Erro ao serializar pedido: {}", e)))?;
+
+    crate::sync::sync_queue::adicionar(
+        tx,
+        "pedidos",
+        &atualizado.id,
+        "UPDATE",
+        Some(&payload),
+    )
+    .map_err(|e| erro_de_negocio(format!("Erro ao adicionar pedido à fila: {}", e)))
+}
+
 impl PedidoService {
 
     pub fn listar(
@@ -247,45 +277,9 @@ impl PedidoService {
 
         let tx = conn.transaction()?;
 
-        let pedido_anterior =
-            PedidoRepository::buscar_por_id_na_conexao(&tx, &pedido.id)?
-                .ok_or_else(|| erro_de_negocio("O pedido não foi encontrado."))?;
+        let pedido_anterior = buscar_pedido_ou_falhar(&tx, &pedido.id)?;
 
-        ajustar_estoque_da_edicao(&tx, &pedido_anterior, pedido)?;
-
-        // Atualiza o pedido no SQLite
-        PedidoRepository::atualizar_na_transaction(
-            &tx,
-            pedido,
-        )?;
-
-        // Prepara o payload para sincronização
-        let payload = serde_json::to_value(pedido)
-            .map_err(|e| {
-                rusqlite::Error::InvalidParameterName(
-                    format!(
-                        "Erro ao serializar pedido para sincronização: {}",
-                        e
-                    )
-                )
-            })?;
-
-        // Adiciona a atualização à fila
-        crate::sync::sync_queue::adicionar(
-            &tx,
-            "pedidos",
-            &pedido.id,
-            "UPDATE",
-            Some(&payload),
-        )
-        .map_err(|e| {
-            rusqlite::Error::InvalidParameterName(
-                format!(
-                    "Erro ao adicionar pedido à fila: {}",
-                    e
-                )
-            )
-        })?;
+        salvar_alteracao(&tx, &pedido_anterior, pedido)?;
 
         tx.commit()?;
 
@@ -299,6 +293,12 @@ impl PedidoService {
         let mut conn = db.conn.lock().unwrap();
 
         let tx = conn.transaction()?;
+
+        let pedido = buscar_pedido_ou_falhar(&tx, id)?;
+
+        if let Some(carga_id) = &pedido.carga_id {
+            movimentar_carga(&tx, carga_id, -quantidade_entregue(&pedido))?;
+        }
 
         // Exclui o pedido do SQLite
         tx.execute(
@@ -326,140 +326,26 @@ impl PedidoService {
     }
 
     pub fn atualizar_status(
-    db: &DbState,
-    id: &str,
-    novo_status: &str,
+        db: &DbState,
+        id: &str,
+        novo_status: &str,
     ) -> Result<()> {
-
         let mut conn = db.conn.lock().unwrap();
 
         let tx = conn.transaction()?;
 
-        // =====================================================
-        // BUSCA O PEDIDO ATUAL
-        // =====================================================
+        let pedido_anterior = buscar_pedido_ou_falhar(&tx, id)?;
 
-        let (status_atual, carga_id, quantidade): (
-            String,
-            Option<String>,
-            i64,
-        ) = tx.query_row(
-            "
-            SELECT
-                status,
-                carga_id,
-                quantidade
-            FROM pedidos
-            WHERE id = ?
-            ",
-            [id],
-            |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                ))
-            },
-        )?;
-
-        // =====================================================
-        // SE O STATUS NÃO MUDOU, NÃO FAZ NADA
-        // =====================================================
-
-        if status_igual(&status_atual, novo_status) {
-            tx.commit()?;
+        if status_igual(&pedido_anterior.status, novo_status) {
             return Ok(());
         }
 
-        // =====================================================
-        // PEDIDO SENDO MARCADO COMO ENTREGUE
-        // =====================================================
-
-        if status_igual(novo_status, "entregue") && !status_igual(&status_atual, "entregue") {
-
-            let carga_id = carga_id.as_ref().ok_or_else(|| {
-                rusqlite::Error::InvalidParameterName(
-                    "Pedido não possui uma carga associada.".into()
-                )
-            })?;
-
-            descontar_estoque_da_carga(&tx, carga_id, quantidade)?;
-
-
-
-            let carga_atualizada =
-                CargaRepository::buscar_por_id_na_conexao(&tx, carga_id)?
-                    .ok_or_else(|| {
-                        rusqlite::Error::InvalidParameterName(
-                            format!("Carga não encontrada: {}", carga_id),
-                        )
-                    })?;
-
-            let payload = serde_json::to_value(&carga_atualizada)
-                .map_err(|e| {
-                    rusqlite::Error::InvalidParameterName(
-                        format!(
-                            "Erro ao serializar carga para sincronização: {}",
-                            e
-                        )
-                    )
-                })?;
-
-            crate::sync::sync_queue::adicionar(
-                &tx,
-                "cargas",
-                &carga_atualizada.id,
-                "UPDATE",
-                Some(&payload),
-            )
-            .map_err(|e| {
-                rusqlite::Error::InvalidParameterName(
-                    format!("Erro ao adicionar carga à fila: {}", e)
-                )
-            })?;
-        }
-
-        // =====================================================
-        // ATUALIZA O STATUS DO PEDIDO
-        // =====================================================
-
-        let pedido = PedidoRepository::buscar_por_id_na_conexao(&tx, id)?
-            .ok_or_else(|| {
-                rusqlite::Error::InvalidParameterName(
-                    format!("Pedido não encontrado: {}", id),
-                )
-            })?;
-
         let pedido_atualizado = Pedido {
             status: novo_status.to_string(),
-            ..pedido
+            ..pedido_anterior.clone()
         };
 
-        PedidoRepository::atualizar_na_transaction(
-            &tx,
-            &pedido_atualizado,
-        )?;
-
-
-        let payload = serde_json::to_value(&pedido_atualizado)
-        .map_err(|e| {
-            rusqlite::Error::InvalidParameterName(
-                format!("Erro ao serializar pedido para sincronização: {}", e)
-            )
-        })?;
-
-        crate::sync::sync_queue::adicionar(
-            &tx,
-            "pedidos",
-            &pedido_atualizado.id,
-            "UPDATE",
-            Some(&payload),
-        )
-        .map_err(|e| {
-            rusqlite::Error::InvalidParameterName(
-                format!("Erro ao adicionar pedido à fila: {}", e)
-            )
-        })?;
+        salvar_alteracao(&tx, &pedido_anterior, &pedido_atualizado)?;
 
         tx.commit()?;
 
@@ -733,6 +619,61 @@ mod tests {
         assert_eq!(pedido.quantidade, 8);
         assert_eq!(listar_saldos(&db), [2, 3]);
         assert_eq!(contar_fila(&db), itens_na_fila);
+    }
+
+    #[test]
+    fn deve_devolver_saldo_ao_desfazer_ou_excluir_entrega() {
+        let db = criar_banco_com_cargas();
+        PedidoService::criar(&db, &criar_pedido(4, "Entregue", "a")).unwrap();
+        assert_eq!(listar_saldos(&db), [6, 3]);
+
+        PedidoService::atualizar_status(&db, "pedido-1", "Pendente").unwrap();
+        assert_eq!(listar_saldos(&db), [10, 3]);
+
+        PedidoService::atualizar_status(&db, "pedido-1", "Entregue").unwrap();
+        assert_eq!(listar_saldos(&db), [6, 3]);
+
+        PedidoService::excluir(&db, "pedido-1").unwrap();
+        assert_eq!(listar_saldos(&db), [10, 3]);
+
+        PedidoService::criar(&db, &criar_pedido(4, "Pendente", "a")).unwrap();
+        PedidoService::excluir(&db, "pedido-1").unwrap();
+        assert_eq!(listar_saldos(&db), [10, 3]);
+    }
+
+    #[test]
+    fn deve_bloquear_entrega_sem_saldo_pelo_status() {
+        let db = criar_banco_com_cargas();
+        PedidoService::criar(&db, &criar_pedido(4, "Pendente", "b")).unwrap();
+        let itens_na_fila = contar_fila(&db);
+
+        let erro = PedidoService::atualizar_status(&db, "pedido-1", "Entregue").unwrap_err();
+
+        assert!(erro.to_string().contains("Disponível: 3, necessário: 4"));
+        assert_eq!(listar_saldos(&db), [10, 3]);
+        assert_eq!(contar_fila(&db), itens_na_fila);
+    }
+
+    #[test]
+    fn deve_listar_o_cliente_certo_quando_ha_nomes_iguais() {
+        let db = criar_banco_com_cargas();
+        for id in ["outro-cliente", "cliente-1"] {
+            db.conn
+                .lock()
+                .unwrap()
+                .execute(
+                    "INSERT INTO clientes (id, nome, created_at) VALUES (?, 'Ana', '2024-01-01')",
+                    [id],
+                )
+                .unwrap();
+        }
+        PedidoService::criar(&db, &criar_pedido(4, "Pendente", "a")).unwrap();
+
+        let pedidos = PedidoService::listar(&db).unwrap();
+
+        assert_eq!(pedidos.len(), 1);
+        assert_eq!(pedidos[0].cliente_id, "cliente-1");
+        assert_eq!(pedidos[0].preco_unitario, 18.5);
     }
 
     #[test]

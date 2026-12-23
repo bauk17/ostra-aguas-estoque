@@ -30,7 +30,7 @@ pub fn criar_pedido(
 ) -> Result<(), String> {
 
     PedidoService::criar(&db, &pedido)
-        .map_err(|e| e.to_string())
+        .map_err(mensagem_de_erro)
 }
 
 #[tauri::command]
@@ -55,7 +55,7 @@ pub fn atualizar_status_pedido(
         &id,
         &status,
     )
-    .map_err(|e| e.to_string())
+    .map_err(mensagem_de_erro)
 }
 
 #[tauri::command]
