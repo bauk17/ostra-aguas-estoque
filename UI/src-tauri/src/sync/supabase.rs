@@ -9,6 +9,18 @@ use serde_json::Value;
 const PAGE_SIZE: &str = "1000";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+const FOREIGN_KEY_VIOLATION: &str = "23503";
+
+pub enum ResultadoExclusao {
+    Excluido,
+    RecusadoPorPedidos(Value),
+}
+
+fn possui_registros_vinculados(body: &str) -> bool {
+    serde_json::from_str::<Value>(body)
+        .is_ok_and(|erro| erro["code"] == FOREIGN_KEY_VIOLATION)
+}
+
 pub struct SupabaseClient {
     client: Client,
     base_url: String,
@@ -95,6 +107,42 @@ impl SupabaseClient {
 
             registros.extend(pagina);
         }
+    }
+
+    async fn buscar_por_id(
+        &self,
+        tabela: &str,
+        id: &str,
+    ) -> Result<Option<Value>, String> {
+        let url = format!(
+            "{}/rest/v1/{}",
+            self.base_url.trim_end_matches('/'),
+            tabela
+        );
+        let filtro = format!("eq.{}", id);
+
+        let response = self
+            .client
+            .get(&url)
+            .header("apikey", &self.api_key)
+            .query(&[("select", "*"), ("id", filtro.as_str())])
+            .send()
+            .await
+            .map_err(|e| format!("[SUPABASE] Erro HTTP: {}", e))?;
+        let status = response.status();
+
+        if !status.is_success() {
+            let body = response.text().await.unwrap_or_default();
+
+            return Err(format!("[SUPABASE] API retornou {}: {}", status, body));
+        }
+
+        let registros: Vec<Value> = response
+            .json()
+            .await
+            .map_err(|e| format!("[SUPABASE] Resposta inválida em {}: {}", tabela, e))?;
+
+        Ok(registros.into_iter().next())
     }
 
     pub async fn inserir(
@@ -195,7 +243,7 @@ impl SupabaseClient {
         tabela: &str,
         id: &str,
         ocorrido_em: &str,
-    ) -> Result<(), String> {
+    ) -> Result<ResultadoExclusao, String> {
         let url = format!(
             "{}/rest/v1/{}?id=eq.{}",
             self.base_url.trim_end_matches('/'),
@@ -226,6 +274,12 @@ impl SupabaseClient {
                     "Não foi possível ler a resposta.".to_string()
                 });
 
+            if possui_registros_vinculados(&body) {
+                if let Some(registro) = self.buscar_por_id(tabela, id).await? {
+                    return Ok(ResultadoExclusao::RecusadoPorPedidos(registro));
+                }
+            }
+
             return Err(format!(
                 "[SUPABASE] API retornou {}: {}",
                 status,
@@ -251,7 +305,7 @@ impl SupabaseClient {
                 )
             })?;
 
-        if registros.is_empty() {
+        if registros.is_empty() && self.buscar_por_id(tabela, id).await?.is_some() {
             return Err(format!(
                 "[SUPABASE] DELETE de {} com id {} não excluiu nenhuma linha.",
                 tabela,
@@ -259,6 +313,20 @@ impl SupabaseClient {
             ));
         }
 
-        Ok(())
+        Ok(ResultadoExclusao::Excluido)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::possui_registros_vinculados;
+
+    #[test]
+    fn deve_reconhecer_apenas_violacao_de_chave_estrangeira() {
+        assert!(possui_registros_vinculados(
+            r#"{"code":"23503","message":"violates foreign key constraint"}"#
+        ));
+        assert!(!possui_registros_vinculados(r#"{"code":"23505"}"#));
+        assert!(!possui_registros_vinculados("erro 23503"));
     }
 }

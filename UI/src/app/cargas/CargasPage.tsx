@@ -90,7 +90,7 @@ export default function CargasPage() {
       }
     } catch (error) {
       console.error('Erro ao deletar carga:', error);
-      alert('Não foi possível deletar esta carga.');
+      alert(typeof error === 'string' ? error : 'Não foi possível deletar esta carga.');
     }
   };
 

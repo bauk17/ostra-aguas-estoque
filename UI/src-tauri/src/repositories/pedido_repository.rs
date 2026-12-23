@@ -12,6 +12,28 @@ pub struct PedidoRepository;
 
 impl PedidoRepository {
 
+    pub fn existe_para_cliente(
+        conn: &rusqlite::Connection,
+        cliente_id: &str,
+    ) -> Result<bool> {
+        conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pedidos WHERE cliente_id = ?)",
+            [cliente_id],
+            |row| row.get(0),
+        )
+    }
+
+    pub fn existe_para_carga(
+        conn: &rusqlite::Connection,
+        carga_id: &str,
+    ) -> Result<bool> {
+        conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pedidos WHERE carga_id = ?)",
+            [carga_id],
+            |row| row.get(0),
+        )
+    }
+
     // ============================
     // LISTAR PEDIDOS (JOIN CLIENTES)
     // ============================

@@ -175,6 +175,21 @@ fn remote_ids(snapshot: &TableSnapshot) -> String {
   json!(ids).to_string()
 }
 
+pub fn restore_row(conn: &Connection, table_name: &str, row: Value) -> Result<(), String> {
+  let table = SYNCED_TABLES
+    .iter()
+    .find(|table| table.name == table_name)
+    .ok_or_else(|| format!("[SYNC] Tabela não sincronizada: {}", table_name))?;
+
+  upsert_rows(
+    conn,
+    &TableSnapshot {
+      table,
+      rows: vec![row],
+    },
+  )
+}
+
 fn has_rows_to_delete(conn: &Connection, snapshots: &[TableSnapshot]) -> Result<bool, String> {
   for snapshot in snapshots {
     let table_name = snapshot.table.name;
@@ -279,22 +294,31 @@ fn delete_missing_rows(conn: &Connection, snapshot: &TableSnapshot) -> Result<()
 
 fn notify_ui(app: &AppHandle, snapshots: &[TableSnapshot]) {
   for snapshot in snapshots {
-    let table = snapshot.table;
-    let payload = json!({ "table": table.name, "event": "PULL", "record": null });
+    notify_table_changed(app, snapshot.table.name);
+  }
+}
 
-    if let Err(error) = app.emit(table.ui_event, payload) {
-      eprintln!(
-        "[SYNC] {} sincronizado, mas não foi possível notificar a UI: {}",
-        table.name, error
-      );
-    }
+pub fn notify_table_changed(app: &AppHandle, table_name: &str) {
+  let Some(table) = SYNCED_TABLES.iter().find(|table| table.name == table_name) else {
+    return;
+  };
+  let payload = json!({ "table": table.name, "event": "PULL", "record": null });
+
+  if let Err(error) = app.emit(table.ui_event, payload) {
+    eprintln!(
+      "[SYNC] {} sincronizado, mas não foi possível notificar a UI: {}",
+      table.name, error
+    );
   }
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::{database::migrations::run_migrations, sync::sync_queue};
+  use crate::{
+    database::migrations::run_migrations, repositories::pedido_repository::PedidoRepository,
+    sync::sync_queue,
+  };
 
   fn create_connection() -> Connection {
     let conn = Connection::open_in_memory().unwrap();
@@ -410,6 +434,42 @@ mod tests {
       .unwrap();
 
     assert_eq!(result, (-2, 92.5, "entrada".to_string()));
+    assert!(PedidoRepository::existe_para_cliente(&conn, "c").unwrap());
+    assert!(!PedidoRepository::existe_para_cliente(&conn, "outro").unwrap());
+    assert!(PedidoRepository::existe_para_carga(&conn, "g").unwrap());
+    assert!(!PedidoRepository::existe_para_carga(&conn, "outra").unwrap());
+  }
+
+  #[test]
+  fn deve_restaurar_registro_apos_exclusao_recusada() {
+    let conn = create_connection();
+    sync_queue::adicionar(&conn, "clientes", "a", "DELETE", None).unwrap();
+    let queue_id = conn.last_insert_rowid();
+
+    sync_queue::marcar_como_enviada(&conn, queue_id).unwrap();
+    restore_row(&conn, "clientes", cliente("a", "Ana")).unwrap();
+
+    assert_eq!(
+      list_clientes(&conn),
+      [("a".to_string(), "Ana".to_string())]
+    );
+  }
+
+  #[test]
+  fn deve_reabrir_somente_exclusoes_que_falharam() {
+    let conn = create_connection();
+    sync_queue::adicionar(&conn, "clientes", "a", "UPDATE", None).unwrap();
+    sync_queue::adicionar(&conn, "clientes", "b", "DELETE", None).unwrap();
+    conn
+      .execute("UPDATE sync_queue SET status = 'FAILED', attempts = 10", [])
+      .unwrap();
+
+    sync_queue::reabrir_exclusoes_com_falha(&conn).unwrap();
+
+    let items = sync_queue::listar(&conn).unwrap();
+    assert_eq!(items[0].status, "FAILED");
+    assert_eq!(items[1].status, "PENDING");
+    assert_eq!(items[1].attempts, 0);
   }
 
   #[test]

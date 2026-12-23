@@ -4,6 +4,7 @@ use crate::{
     database::connection::DbState,
     models::carga::Carga,
     repositories::carga_repository::CargaRepository,
+    repositories::pedido_repository::PedidoRepository,
 };
 
 #[tauri::command]
@@ -71,6 +72,13 @@ pub fn excluir_carga(
     let tx = conn
         .transaction()
         .map_err(|e| e.to_string())?;
+
+    let possui_pedidos = PedidoRepository::existe_para_carga(&tx, &id)
+        .map_err(|e| e.to_string())?;
+
+    if possui_pedidos {
+        return Err("Esta carga possui pedidos vinculados e não pode ser excluída.".to_string());
+    }
 
     CargaRepository::excluir_na_conexao(
         &tx,

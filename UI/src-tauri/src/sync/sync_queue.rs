@@ -284,6 +284,27 @@ pub fn reabrir(
 }
 
 
+pub fn reabrir_exclusoes_com_falha(
+    conn: &Connection,
+) -> Result<(), String> {
+    conn.execute(
+        "
+        UPDATE sync_queue
+        SET
+            attempts = 0,
+            last_error = NULL,
+            next_retry_at = NULL,
+            status = 'PENDING'
+        WHERE operation = 'DELETE'
+          AND status = 'FAILED'
+        ",
+        [],
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
 pub fn obter_status_fila(
     conn: &Connection,
 ) -> Result<String, String> {

@@ -9,6 +9,7 @@ import MovimentacoesPage from "./app/movimentacoes/MovimentacoesPage";
 import BackupPage from "./app/backups/BackupPage";
 import { ouvirClientes } from "./services/supabaseRealtimeService";
 import { useEffect } from "react";
+import { listen } from "@tauri-apps/api/event";
 
 function App() {
 
@@ -26,6 +27,16 @@ function App() {
     );
 
     return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    const listener = listen<{ mensagem: string }>("exclusao-recusada", ({ payload }) => {
+      alert(payload.mensagem);
+    });
+
+    return () => {
+      void listener.then((unlisten) => unlisten());
+    };
   }, []);
 
   return (

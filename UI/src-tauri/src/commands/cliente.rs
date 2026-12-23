@@ -4,6 +4,7 @@ use crate::{
     database::connection::DbState,
     models::cliente::Cliente,
     repositories::cliente_repository::ClienteRepository,
+    repositories::pedido_repository::PedidoRepository,
 };
 
 
@@ -110,6 +111,13 @@ pub fn excluir_cliente(
     let tx = conn
         .transaction()
         .map_err(|e| e.to_string())?;
+
+    let possui_pedidos = PedidoRepository::existe_para_cliente(&tx, &id)
+        .map_err(|e| e.to_string())?;
+
+    if possui_pedidos {
+        return Err("Este cliente possui pedidos cadastrados e não pode ser excluído.".to_string());
+    }
 
     ClienteRepository::excluir_na_conexao(
         &tx,

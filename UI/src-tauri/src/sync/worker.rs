@@ -1,12 +1,19 @@
-use tauri::{Manager, State};
+use serde_json::{json, Value};
+use tauri::{Emitter, Manager, State};
 
 use crate::database::connection::DbState;
-use crate::sync::supabase::SupabaseClient;
+use crate::sync::initial_pull;
+use crate::sync::supabase::{ResultadoExclusao, SupabaseClient};
 use crate::sync::sync_queue;
+
+pub struct ExclusaoRecusada {
+    pub tabela: String,
+    pub registro: Value,
+}
 
 pub async fn processar_proxima_operacao(
     db: State<'_, DbState>,
-) -> Result<(), String> {
+) -> Result<Option<ExclusaoRecusada>, String> {
     let item = {
         let conn = db.conn.lock().unwrap();
 
@@ -22,7 +29,7 @@ pub async fn processar_proxima_operacao(
 
             println!("[SYNC] {}", status);
 
-            return Ok(());
+            return Ok(None);
         }
     };
 
@@ -90,6 +97,7 @@ pub async fn processar_proxima_operacao(
                 supabase
                     .inserir(&item.entity, &payload, &item.created_at)
                     .await
+                    .map(|_| None)
             }
 
             "UPDATE" => {
@@ -108,16 +116,24 @@ pub async fn processar_proxima_operacao(
                         &item.created_at,
                     )
                     .await
+                    .map(|_| None)
             }
 
             "DELETE" => {
-                supabase
+                let resultado = supabase
                     .excluir(
                         &item.entity,
                         &item.entity_id,
                         &item.created_at,
                     )
-                    .await
+                    .await?;
+
+                match resultado {
+                    ResultadoExclusao::Excluido => Ok(None),
+                    ResultadoExclusao::RecusadoPorPedidos(registro) => {
+                        Ok(Some(registro))
+                    }
+                }
             }
 
             operation => {
@@ -130,50 +146,91 @@ pub async fn processar_proxima_operacao(
     }
     .await;
 
-    if let Err(error) = resultado {
-        let conn = db.conn.lock().unwrap();
+    let registro_recusado = match resultado {
+        Ok(registro) => registro,
+        Err(error) => {
+            let conn = db.conn.lock().unwrap();
 
-        sync_queue::registrar_falha(
-            &conn,
-            item.id,
-            item.attempts,
-            &error,
-        )?;
+            sync_queue::registrar_falha(
+                &conn,
+                item.id,
+                item.attempts,
+                &error,
+            )?;
 
-        println!(
-            "[SYNC] Operação {} falhou: {}",
-            item.id,
-            error
-        );
+            println!(
+                "[SYNC] Operação {} falhou: {}",
+                item.id,
+                error
+            );
 
-        return Err(error);
-    }
+            return Err(error);
+        }
+    };
 
     {
-        let conn = db.conn.lock().unwrap();
+        let mut conn = db.conn.lock().unwrap();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
 
-        sync_queue::marcar_como_enviada(
-            &conn,
-            item.id,
-        )?;
+        sync_queue::marcar_como_enviada(&tx, item.id)?;
+
+        if let Some(registro) = &registro_recusado {
+            initial_pull::restore_row(&tx, &item.entity, registro.clone())?;
+        }
+
+        tx.commit().map_err(|e| e.to_string())?;
     }
 
     println!(
-        "[SYNC] Operação {} enviada com sucesso e marcada como SENT.",
+        "[SYNC] Operação {} concluída e marcada como SENT.",
         item.id
     );
 
-    Ok(())
+    Ok(registro_recusado.map(|registro| ExclusaoRecusada {
+        tabela: item.entity,
+        registro,
+    }))
+}
+
+fn avisar_exclusao_recusada(
+    app: &tauri::AppHandle,
+    recusada: &ExclusaoRecusada,
+) {
+    initial_pull::notify_table_changed(app, &recusada.tabela);
+
+    let mensagem = if recusada.tabela == "clientes" {
+        format!(
+            "{} possui pedidos cadastrados e não pode ser excluído. O cliente foi restaurado.",
+            recusada.registro["nome"].as_str().unwrap_or("O cliente")
+        )
+    } else {
+        "A carga possui pedidos vinculados e não pode ser excluída. Ela foi restaurada."
+            .to_string()
+    };
+
+    if let Err(error) = app.emit("exclusao-recusada", json!({ "mensagem": mensagem })) {
+        eprintln!("[SYNC] Não foi possível avisar a UI: {}", error);
+    }
 }
 
 pub async fn iniciar_worker(
     app: tauri::AppHandle,
 ) {
+    {
+        let db = app.state::<DbState>();
+        let conn = db.conn.lock().unwrap();
+
+        if let Err(error) = sync_queue::reabrir_exclusoes_com_falha(&conn) {
+            eprintln!("[SYNC] Erro ao reabrir exclusões: {}", error);
+        }
+    }
+
     loop {
         let db = app.state::<DbState>();
 
         match processar_proxima_operacao(db).await {
-            Ok(_) => {}
+            Ok(Some(recusada)) => avisar_exclusao_recusada(&app, &recusada),
+            Ok(None) => {}
             Err(error) => {
                 eprintln!("[SYNC] Erro ao processar fila: {}", error);
             }

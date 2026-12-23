@@ -117,7 +117,7 @@ const ClientesPage = () => {
         })
         .catch((error) => {
           console.error("Erro ao deletar cliente:", error);
-          alert("Ocorreu um erro ao tentar deletar o cliente. Por favor, tente novamente.");
+          alert(typeof error === 'string' ? error : 'Não foi possível deletar o cliente.');
         });
     }
   }
