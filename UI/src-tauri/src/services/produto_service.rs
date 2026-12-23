@@ -88,6 +88,26 @@ mod tests {
     }
 
     #[test]
+    fn deve_listar_do_mais_novo_para_o_mais_antigo() {
+        let conn = abrir_banco();
+        conn.execute("DELETE FROM produtos", []).unwrap();
+
+        for (id, nome, created_at) in [
+            ("a", "Antigo", "2026-01-01T10:00:00.000Z"),
+            ("b", "Novo", "2026-01-01T09:00:00-03:00"),
+            ("c", "Meio", "2026-01-01T11:00:00+00:00"),
+        ] {
+            let produto = Produto {
+                created_at: created_at.to_string(),
+                ..novo_produto(id, nome)
+            };
+            ProdutoService::criar(&conn, &produto).unwrap();
+        }
+
+        assert_eq!(nomes(&conn), vec!["Novo", "Meio", "Antigo"]);
+    }
+
+    #[test]
     fn deve_recusar_nome_vazio_ou_repetido() {
         let conn = abrir_banco();
         ProdutoService::criar(&conn, &novo_produto("a", "  Água 10L ")).unwrap();
@@ -115,8 +135,10 @@ mod tests {
         .unwrap();
 
         run_migrations(&conn).unwrap();
+        let mut nomes_iniciais = nomes(&conn);
+        nomes_iniciais.sort();
         assert_eq!(
-            nomes(&conn),
+            nomes_iniciais,
             vec![
                 "Galão 20L - Água Mineral Vale do Sol",
                 "Galão 20L Premium",

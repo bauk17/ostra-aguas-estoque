@@ -24,7 +24,7 @@ impl ClienteRepository {
                 observacoes,
                 created_at
             FROM clientes
-            ORDER BY nome
+            ORDER BY julianday(created_at) DESC, rowid DESC
             "
         )?;
 

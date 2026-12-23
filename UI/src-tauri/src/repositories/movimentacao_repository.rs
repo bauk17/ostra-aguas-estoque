@@ -28,7 +28,7 @@ impl MovimentacaoRepository {
                 referencia_id,
                 created_at
             FROM movimentacoes
-            ORDER BY created_at DESC
+            ORDER BY julianday(created_at) DESC, rowid DESC
             "
         )?;
 

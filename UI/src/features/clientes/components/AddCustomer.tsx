@@ -17,7 +17,6 @@ export default function AddClienteModal({ open, onClose, onSuccess }: Props) {
     nome: '', // Valor inicial do radio button
     telefone: '',
     endereco: '',
-    created_at: new Date().toISOString(),
     observacoes: '',
   });
 
@@ -42,12 +41,16 @@ export default function AddClienteModal({ open, onClose, onSuccess }: Props) {
       console.log('Dados do cliente enviados:', formData);
       
       // Simulação de salvamento:
-      await criarCliente({ id: crypto.randomUUID(), ...formData });
+      await criarCliente({
+        id: crypto.randomUUID(),
+        ...formData,
+        created_at: new Date().toISOString(),
+      });
 
       if (onSuccess) onSuccess();
       
       // Reseta o form e fecha o modal
-      setFormData({ nome: '', telefone: '', endereco: '', created_at: new Date().toISOString(), observacoes: '' });
+      setFormData({ nome: '', telefone: '', endereco: '', observacoes: '' });
       onClose();
     } catch (error) {
       console.error('Erro ao salvar cliente:', error);

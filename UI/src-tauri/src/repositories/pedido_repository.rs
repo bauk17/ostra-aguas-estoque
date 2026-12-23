@@ -62,7 +62,7 @@ impl PedidoRepository {
                 ON p.cliente_id = c.id
             LEFT JOIN cargas cg
                 ON p.carga_id = cg.id
-            ORDER BY p.created_at DESC
+            ORDER BY julianday(p.created_at) DESC, p.rowid DESC
             "
         )?;
 

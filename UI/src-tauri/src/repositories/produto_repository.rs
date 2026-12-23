@@ -10,7 +10,7 @@ impl ProdutoRepository {
             "
             SELECT id, nome, created_at
             FROM produtos
-            ORDER BY nome COLLATE NOCASE
+            ORDER BY julianday(created_at) DESC, rowid DESC
             ",
         )?;
 

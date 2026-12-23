@@ -60,9 +60,7 @@ interface Pedido {
 const STATUS_FILTERS = [
   { value: 'Todos', label: 'Todos' },
   { value: 'Pendente', label: 'Pendente' },
-  { value: 'Em Rota', label: 'Em Rota' },
-  { value: 'Entregue', label: 'Concluídos' },
-  { value: 'Cancelado', label: 'Cancelado' },
+  { value: 'Entregue', label: 'Entregue' },
 ] as const;
 
 const PedidosPage: React.FC = () => {
@@ -240,6 +238,10 @@ const PedidosPage: React.FC = () => {
   const totalGeral = pedidos.length;
   const totalPendentes = pedidos.filter(p => p.status === 'Pendente').length;
   const totalConcluidos = pedidos.filter(p => p.status === 'Entregue').length;
+  const statusFilters = STATUS_FILTERS.map((filter) => ({
+    ...filter,
+    count: filter.value === 'Pendente' ? totalPendentes : undefined,
+  }));
   const statusOptions: Pedido['status'][] = ['Pendente', 'Entregue'];
 
   async function handleDeletarPedido(id: string) {
@@ -315,7 +317,7 @@ const alterarStatus = async (
           tone="warning"
         />
         <Stat
-          label="Concluídos (Entregues)"
+          label="Entregues"
           value={loading ? '...' : totalConcluidos}
           icon={<CheckCircle2 size={18} />}
           tone="success"
@@ -325,7 +327,7 @@ const alterarStatus = async (
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <FilterTabs
           label="Filtrar por status"
-          options={STATUS_FILTERS}
+          options={statusFilters}
           value={activeTab}
           onChange={setActiveTab}
         />

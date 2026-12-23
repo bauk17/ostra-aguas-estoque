@@ -9,7 +9,7 @@ import { parseInteger } from '../../../utilities/parseInteger';
 import { Modal } from '../../../components/ui/Modal';
 import { PedidoForm, type PedidoClientOption } from './PedidoForm';
 
-const STATUS_OPTIONS = ['Pendente', 'Em Rota', 'Entregue', 'Cancelado'];
+const STATUS_OPTIONS = ['Pendente', 'Entregue'];
 
 interface Pedido {
   id: string;
@@ -131,6 +131,10 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
 
   if (!open || !pedido) return null;
 
+  const statusOptions = STATUS_OPTIONS.includes(pedido.status)
+    ? STATUS_OPTIONS
+    : [...STATUS_OPTIONS, pedido.status];
+
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
@@ -235,7 +239,7 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
       <PedidoForm
         values={formData}
         total={valorTotal}
-        statusOptions={STATUS_OPTIONS}
+        statusOptions={statusOptions}
         submitLabel="Salvar Alterações"
         isSaving={loading}
         produtos={produtos}

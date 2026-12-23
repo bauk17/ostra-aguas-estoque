@@ -27,7 +27,7 @@ impl CargaRepository {
                 valor_quebras,
                 created_at
             FROM cargas
-            ORDER BY created_at DESC
+            ORDER BY julianday(created_at) DESC, rowid DESC
             "
         )?;
 
