@@ -1,71 +1,55 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
-import { invoke } from '@tauri-apps/api/core';
-import { Sidebar } from "../../components/layout/Sidebar";
-import { Loader2, CircleDollarSign, TrendingUp, CalendarArrowUp, UserRound, ArrowRight } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Loader2, CircleDollarSign, TrendingDown, TrendingUp, CalendarArrowUp, UserRound, ArrowRight } from 'lucide-react';
+import { listarClientes } from '../../features/clientes/repository';
+import { calcularMetricas, type DashboardMetricas } from '../../features/dashboard/metricas';
 import { listarPedidos } from '../../features/pedidos/repository';
+import type { PedidoRow } from '../../features/pedidos/types';
 
-interface PedidoRecente {
-  created_at: any;
-  id: string;
-  cliente: string; // Nome obtido via INNER JOIN no banco
-  produto: string;
-  quantidade: number;
-  valor_total: number | string; // Permitindo string caso venha formatado do banco
-  status: 'Pendente' | 'Em Rota' | 'Entregue' | string;
-}
+const METRICAS_INICIAIS: DashboardMetricas = {
+  vendasMes: 0,
+  variacaoVendas: null,
+  entregasAtivas: 0,
+  novosClientes: 0,
+  variacaoClientes: null,
+};
 
-interface DashboardMetricas {
-  vendas_mes: number;
-  entregas_ativas: number;
-  novos_clientes: number;
-}
+function VariacaoBadge({ variacao }: { variacao: number | null }) {
+  if (variacao === null) {
+    return null;
+  }
 
-function parseValorTotal(valor: number | string): number {
-  if (typeof valor === 'number') return valor;
-  return parseFloat(valor.replace(/[^\d,.-]/g, '').replace(',', '.')) || 0;
-}
+  const emQueda = variacao < 0;
+  const Icone = emQueda ? TrendingDown : TrendingUp;
 
-function calcularMetricasPedidos(pedidos: PedidoRecente[]) {
-  const mesRef = new Date().toISOString().slice(0, 7);
-
-  return {
-    vendasMes: pedidos
-      .filter((p) => p.status === 'Entregue' && p.created_at?.slice(0, 7) === mesRef)
-      .reduce((acc, p) => acc + parseValorTotal(p.valor_total), 0),
-    entregasAtivas: pedidos.filter(
-      (p) => p.status === 'Pendente' || p.status === 'Em Rota',
-    ).length,
-  };
+  return (
+    <span
+      title="Em relação ao mesmo período do mês passado"
+      className={`flex items-center text-sm font-bold gap-1 ${emQueda ? 'text-red-500' : 'text-emerald-500'}`}
+    >
+      <Icone size={18} /> {variacao > 0 ? '+' : ''}{variacao}%
+    </span>
+  );
 }
 
 export default function DashboardPage() {
   const location = useLocation();
-  const [pedidos, setPedidos] = useState<PedidoRecente[]>([]);
+  const navigate = useNavigate();
+  const [pedidos, setPedidos] = useState<PedidoRow[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [metricas, setMetricas] = useState({
-    vendasMes: 0,
-    entregasAtivas: 0,
-    novosClientes: 0
-  });
+  const [metricas, setMetricas] = useState(METRICAS_INICIAIS);
 
   const buscarDadosDashboard = useCallback(async () => {
     setLoading(true);
     try {
-      const [todosPedidos, metricasDb] = await Promise.all([
-        listarPedidos() as Promise<PedidoRecente[]>,
-        invoke<DashboardMetricas>('obter_metricas_dashboard'),
+      const [todosPedidos, todosClientes] = await Promise.all([
+        listarPedidos(),
+        listarClientes(),
       ]);
 
-      const metricasPedidos = calcularMetricasPedidos(todosPedidos);
-
       setPedidos(todosPedidos);
-      setMetricas({
-        vendasMes: metricasPedidos.vendasMes,
-        entregasAtivas: metricasPedidos.entregasAtivas,
-        novosClientes: metricasDb.novos_clientes,
-      });
+      setMetricas(calcularMetricas(todosPedidos, todosClientes, new Date()));
     } catch (error) {
       console.error("Erro ao carregar dados do dashboard:", error);
     } finally {
@@ -85,41 +69,29 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background font-body-md antialiased text-on-background">
-      <Sidebar />
-      
       <main className="min-h-screen bg-[#f9f9f9]">
-        
+
         {/* Dashboard Canvas Container */}
         <div className="p-8 space-y-8">
-          
+
           {/* Welcome Header */}
           <div className="flex items-end justify-between">
             <div>
               <h2 className="font-headline-lg text-3xl font-bold text-primary">Gerenciamento de Pedidos</h2>
               <p className="text-body-md text-slate-500">Visão geral das operações de hoje.</p>
-              <button
-                onClick={async () => {
-                  const fila = await invoke("listar_sync_queue");
-                  console.log(fila)
-                }}
-              >
-                CLICA AI
-              </button>
             </div>
           </div>
 
           {/* Stat Cards: Bento Grid Style */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
+
             {/* Total Sales Card */}
             <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow group">
               <div className="flex justify-between items-start mb-4">
                 <div className="p-3 bg-blue-50 text-blue-600 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-colors flex items-center justify-center">
                   <span className="material-symbols-outlined"><CircleDollarSign /></span>
                 </div>
-                <span className="text-emerald-500 flex items-center text-sm font-bold gap-0.5">
-                  <span className="material-symbols-outlined text-sm"><TrendingUp /></span> +12%
-                </span>
+                <VariacaoBadge variacao={metricas.variacaoVendas} />
               </div>
               <p className="text-xs text-slate-500 uppercase font-semibold tracking-wider">Vendas Totais (Mês)</p>
               <p className="text-[10px] text-slate-400 mt-0.5">Somente pedidos entregues</p>
@@ -148,11 +120,9 @@ export default function DashboardPage() {
                 <div className="p-3 bg-violet-50 text-violet-600 rounded-xl group-hover:bg-violet-600 group-hover:text-white transition-colors flex items-center justify-center">
                   <span className="material-symbols-outlined"><UserRound /></span>
                 </div>
-                <span className="text-emerald-500 flex items-center text-sm font-bold gap-0.5">
-                  <span className="material-symbols-outlined text-sm"><TrendingUp /></span> +8%
-                </span>
+                <VariacaoBadge variacao={metricas.variacaoClientes} />
               </div>
-              <p className="text-xs text-slate-500 uppercase font-semibold tracking-wider">Novos Clientes</p>
+              <p className="text-xs text-slate-500 uppercase font-semibold tracking-wider">Novos Clientes (Mês)</p>
               <h3 className="font-headline-md text-2xl font-bold text-primary mt-1">{metricas.novosClientes} Novos</h3>
             </div>
 
@@ -163,9 +133,13 @@ export default function DashboardPage() {
             <div className="p-8 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h4 className="font-headline-sm text-lg font-bold text-primary">Pedidos Recentes</h4>
-                <p className="text-sm text-slate-500">Últimas 5 transações sincronizadas com o banco local</p>
+                <p className="text-sm text-slate-500">Últimos 5 pedidos registrados</p>
               </div>
-              <button className="text-secondary text-sm font-bold flex items-center gap-1 hover:underline">
+              <button
+                type="button"
+                onClick={() => navigate('/pedidos')}
+                className="text-secondary text-sm font-bold flex items-center gap-1 hover:underline"
+              >
                 Visualizar todos <span className="material-symbols-outlined text-sm"><ArrowRight /></span>
               </button>
             </div>
@@ -187,24 +161,19 @@ export default function DashboardPage() {
                       <td colSpan={6} className="px-8 py-12 text-center text-slate-400">
                         <div className="flex items-center justify-center gap-2">
                           <Loader2 className="animate-spin text-secondary" size={18} />
-                          <span className="text-sm font-medium">Buscando transações recentes...</span>
+                          <span className="text-sm font-medium">Buscando pedidos recentes...</span>
                         </div>
                       </td>
                     </tr>
                   ) : pedidosRecentes.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-8 py-12 text-center text-sm text-slate-400 font-medium">
-                        Nenhum pedido registrado hoje.
+                        Nenhum pedido registrado.
                       </td>
                     </tr>
                   ) : (
                     // Mapeando a lista cortada de apenas 5 itens
                     pedidosRecentes.map((pedido) => {
-                      // Garante que o valor total seja tratado como número para a formatação
-                      const valorNumerico = typeof pedido.valor_total === 'string' 
-                        ? parseFloat(pedido.valor_total.replace(/[^\d,.-]/g, '').replace(',', '.')) 
-                        : pedido.valor_total;
-
                       return (
                         <tr key={pedido.id} className="hover:bg-blue-50/30 transition-colors">
                           <td className="px-8 py-4 font-mono text-xs text-slate-600">
@@ -219,7 +188,7 @@ export default function DashboardPage() {
                             {pedido.quantidade}x {pedido.produto ? pedido.produto.split(' - ')[0] : ''}
                           </td>
                           <td className="px-8 py-4 font-bold text-primary text-sm">
-                            {isNaN(valorNumerico) ? pedido.valor_total : valorNumerico.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                            {pedido.valor_total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                           </td>
                           <td className="px-8 py-4">
                             {pedido.status === 'Pendente' && (

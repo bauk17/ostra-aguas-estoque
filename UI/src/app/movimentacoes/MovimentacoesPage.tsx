@@ -5,7 +5,17 @@ import {
 import { listarMovimentacoes } from '../../features/movimentacoes/repository';
 import type { Movimentacao } from '../../features/movimentacoes/types';
 import MovimentacaoDetalhes from '../../features/movimentacoes/components/MovimentacaoDetalhes';
+import {
+  filtrarMovimentacoes,
+  type FiltroPeriodo,
+  type FiltroTipo,
+} from '../../features/movimentacoes/utils/filtrarMovimentacoes';
 import { formatMovimentacaoDescricao } from '../../features/movimentacoes/utils/formatMovimentacaoDescricao';
+
+const TIPO_LABELS: Record<Movimentacao['tipo'], string> = {
+  entrada: 'Entrada',
+  saida: 'Saída',
+};
 
 
 export default function MovimentacoesPage() {
@@ -32,8 +42,8 @@ export default function MovimentacoesPage() {
 
   // Estados de Filtros
   const [busca, setBusca] = useState('');
-  const [filtroTipo, setFiltroTipo] = useState('Todos os Tipos');
-  const [filtroPeriodo, setFiltroPeriodo] = useState('Todos os Períodos');
+  const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>('todos');
+  const [filtroPeriodo, setFiltroPeriodo] = useState<FiltroPeriodo>('todos');
 
   // Estados de Paginação
   const [paginaAtual, setPaginaAtual] = useState(1);
@@ -45,25 +55,13 @@ export default function MovimentacoesPage() {
 
 
   // --- LÓGICA DE FILTRAGEM DINÂMICA ---
-  const movimentacoesFiltradas = movimentacoes.filter((mov) => {
-    // 1. Filtro por barra de pesquisa (Produto ou ID)
-    const correspondeBusca = 
-      mov.produto.toLowerCase().includes(busca.toLowerCase()) || 
-      mov.id.toLowerCase().includes(busca.toLowerCase());
-
-    // 2. Filtro por Tipo select
-    const correspondeTipo = filtroTipo === 'Todos os Tipos' || mov.tipo === filtroTipo;
-
-    // 3. Filtro de Período (Exemplo simplificado baseado no dia atual simulado)
-    let correspondePeriodo = true;
-    if (filtroPeriodo === 'Hoje') {
-      const hojeStr = new Date().toLocaleDateString('pt-BR');
-      const dataMovStr = new Date(mov.created_at).toLocaleDateString('pt-BR');
-      correspondePeriodo = hojeStr === dataMovStr;
-    }
-
-    return correspondeBusca && correspondeTipo && correspondePeriodo;
-  });
+  const movimentacoesFiltradas = filtrarMovimentacoes(
+    movimentacoes,
+    busca,
+    filtroTipo,
+    filtroPeriodo,
+    new Date(),
+  );
 
   // --- REGRA MATEMÁTICA DE PAGINAÇÃO (LIMITADO A 6 REGISTROS) ---
   useEffect(() => { setPaginaAtual(1); }, [busca, filtroTipo, filtroPeriodo]);
@@ -106,13 +104,12 @@ export default function MovimentacoesPage() {
             <Filter size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <select
               value={filtroTipo}
-              onChange={(e) => setFiltroTipo(e.target.value)}
+              onChange={(e) => setFiltroTipo(e.target.value as FiltroTipo)}
               className="w-full md:w-auto appearance-none pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-600 focus:ring-2 focus:ring-[#00658d]/20 outline-none"
             >
-              <option>Todos os Tipos</option>
-              <option>Entrada</option>
-              <option>Saída</option>
-              <option>Quebra</option>
+              <option value="todos">Todos os Tipos</option>
+              <option value="entrada">Entrada</option>
+              <option value="saida">Saída</option>
             </select>
           </div>
 
@@ -120,12 +117,12 @@ export default function MovimentacoesPage() {
             <Calendar size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <select
               value={filtroPeriodo}
-              onChange={(e) => setFiltroPeriodo(e.target.value)}
+              onChange={(e) => setFiltroPeriodo(e.target.value as FiltroPeriodo)}
               className="w-full md:w-auto appearance-none pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-600 focus:ring-2 focus:ring-[#00658d]/20 outline-none"
             >
-              <option>Todos os Períodos</option>
-              <option>Hoje</option>
-              <option>Últimos 7 dias</option>
+              <option value="todos">Todos os Períodos</option>
+              <option value="hoje">Hoje</option>
+              <option value="ultimos7dias">Últimos 7 dias</option>
             </select>
           </div>
 
@@ -183,7 +180,7 @@ export default function MovimentacoesPage() {
                           mov.tipo === 'entrada' ? 'bg-emerald-500' :
                           mov.tipo === 'saida' ? 'bg-blue-500' : 'bg-red-500'
                         }`} />
-                        {mov.tipo}
+                        {TIPO_LABELS[mov.tipo] ?? mov.tipo}
                       </span>
                     </td>
                     <td className="px-6 py-4">
