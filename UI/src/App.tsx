@@ -7,27 +7,10 @@ import ClientesPage from "./app/clientes/ClientesPage";
 import PedidosPage from "./app/pedidos/PedidosPage";
 import MovimentacoesPage from "./app/movimentacoes/MovimentacoesPage";
 import BackupPage from "./app/backups/BackupPage";
-import { ouvirClientes } from "./services/supabaseRealtimeService";
 import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 
 function App() {
-
-  useEffect(() => {
-    const unsubscribe = ouvirClientes(
-      (cliente) => {  
-        console.log('Cliente inserido:', cliente);
-      },
-      (cliente) => {
-        console.log('Cliente atualizado:', cliente);
-      },
-      (cliente) => {
-        console.log('Cliente excluído:', cliente);
-      }
-    );
-
-    return unsubscribe;
-  }, []);
 
   useEffect(() => {
     const listener = listen<{ mensagem: string }>("exclusao-recusada", ({ payload }) => {

@@ -9,6 +9,7 @@ use serde_json::Value;
 const PAGE_SIZE: &str = "1000";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+pub const SYNC_ENABLED: bool = matches!(env!("SYNC_ENABLED").as_bytes(), b"true");
 pub const SUPABASE_URL: &str = env!("SUPABASE_URL");
 pub const SUPABASE_KEY: &str = env!("SUPABASE_KEY");
 const FOREIGN_KEY_VIOLATION: &str = "23503";

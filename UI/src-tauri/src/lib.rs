@@ -28,6 +28,11 @@ pub fn run() {
             let db = DbState::new(app.handle())?;
             app.manage(db);
 
+            if !sync::supabase::SYNC_ENABLED {
+                println!("[SYNC] Sincronização desligada nesta versão.");
+                return Ok(());
+            }
+
             sync::realtime::start_listener(app.handle().clone());
 
             let app_handle = app.handle().clone();

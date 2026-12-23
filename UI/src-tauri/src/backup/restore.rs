@@ -7,6 +7,7 @@ use std::path::Path;
 use tauri::{AppHandle, Manager, State};
 
 use crate::database::connection::DbState;
+use crate::database::migrations::run_migrations;
 
 #[tauri::command]
 pub fn importar_backup(
@@ -86,6 +87,8 @@ pub fn restaurar_backup(
             )
             .map_err(|e| format!("Erro durante restauração: {}", e))?;
     }
+
+    run_migrations(&destino)?;
 
     println!("Backup restaurado com sucesso.");
 
