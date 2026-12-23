@@ -17,6 +17,8 @@ use crate::sync::pedido_sync;
 
 use crate::sync::movimentacao_sync;
 
+use crate::sync::initial_pull;
+
 
 const HEARTBEAT_INTERVAL: u64 = 20;
 
@@ -179,6 +181,15 @@ async fn connect_and_listen(app: &AppHandle) -> Result<(), String> {
                         );
 
                         processar_mensagem(&app, &text);
+
+                        if inscricao_confirmada(&text) {
+                            if let Err(error) = initial_pull::run(app).await {
+                                eprintln!(
+                                    "[SYNC] Erro na carga inicial: {}",
+                                    error
+                                );
+                            }
+                        }
                     }
 
                     Some(Ok(Message::Ping(data))) => {
@@ -281,6 +292,18 @@ async fn connect_and_listen(app: &AppHandle) -> Result<(), String> {
 // =========================================================
 // PROCESSAMENTO DAS MENSAGENS
 // =========================================================
+
+fn inscricao_confirmada(text: &str) -> bool {
+    let mensagem: Value = match serde_json::from_str(text) {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+    let payload = &mensagem["payload"];
+
+    mensagem["event"] == "system"
+        && payload["extension"] == "postgres_changes"
+        && payload["status"] == "ok"
+}
 
 fn processar_mensagem(app: &AppHandle, text: &str,) {
 

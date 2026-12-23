@@ -14,6 +14,27 @@ pub struct BackupInfo {
     pub tamanho_bytes: u64,
 }
 
+pub fn salvar_copia_do_banco(
+    conn: &Connection,
+    destino: &std::path::Path,
+) -> Result<(), String> {
+    let mut destino_db = Connection::open(destino)
+        .map_err(|e| e.to_string())?;
+
+    {
+        let backup = Backup::new(conn, &mut destino_db)
+            .map_err(|e| e.to_string())?;
+
+        backup
+            .step(-1)
+            .map_err(|e| e.to_string())?;
+    }
+
+    destino_db
+        .close()
+        .map_err(|(_, e)| e.to_string())
+}
+
 #[tauri::command]
 pub fn criar_backup(
     app: AppHandle,
@@ -42,27 +63,7 @@ pub fn criar_backup(
         .lock()
         .map_err(|e| e.to_string())?;
 
-    // Cria o arquivo de destino
-    let mut destino_db = Connection::open(&destino)
-        .map_err(|e| e.to_string())?;
-
-    // Usa a SQLite Backup API
-    {
-        let backup = Backup::new(
-            &conn,
-            &mut destino_db,
-        )
-        .map_err(|e| e.to_string())?;
-
-        backup
-            .step(-1)
-            .map_err(|e| e.to_string())?;
-    }
-
-    // Fecha a conexão do arquivo de destino
-    destino_db
-        .close()
-        .map_err(|(_, e)| e.to_string())?;
+    salvar_copia_do_banco(&conn, &destino)?;
 
     remover_backups_antigos(&backups_dir)?;
 

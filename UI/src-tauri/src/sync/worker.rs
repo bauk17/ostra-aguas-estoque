@@ -88,7 +88,7 @@ pub async fn processar_proxima_operacao(
                 })?;
 
                 supabase
-                    .inserir(&item.entity, &payload)
+                    .inserir(&item.entity, &payload, &item.created_at)
                     .await
             }
 
@@ -105,6 +105,7 @@ pub async fn processar_proxima_operacao(
                         &item.entity,
                         &item.entity_id,
                         &payload,
+                        &item.created_at,
                     )
                     .await
             }
@@ -114,6 +115,7 @@ pub async fn processar_proxima_operacao(
                     .excluir(
                         &item.entity,
                         &item.entity_id,
+                        &item.created_at,
                     )
                     .await
             }
