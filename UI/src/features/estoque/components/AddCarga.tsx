@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { X, AlertCircle } from "lucide-react";
+import { AlertCircle, Save } from "lucide-react";
+import { Button } from "../../../components/ui/Button";
+import { Field } from "../../../components/ui/Field";
+import { Modal, ModalBody, ModalFooter } from "../../../components/ui/Modal";
 import { criarCargaService } from '../services/criarCargaService';
 
 interface Props {
@@ -8,6 +11,8 @@ interface Props {
   onSuccess: () => void; // Disparado para atualizar a lista na página pai
   statusMsg?: string;
 }
+
+type NumericField = 'quantidade' | 'custo_unitario' | 'preco_venda' | 'quebras' | 'valor_quebras';
 
 export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: Props) {
   const [loading, setLoading] = useState(false);
@@ -32,6 +37,20 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
   }, [open]);
 
   if (!open) return null;
+
+  const renderNumberField = (name: NumericField, label: string, required = false) => (
+    <Field label={label}>
+      <input
+        name={name}
+        type="text"
+        inputMode="decimal"
+        required={required}
+        value={formData[name]}
+        onChange={handleInputChange}
+        className="form-control"
+      />
+    </Field>
+  );
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -94,133 +113,59 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
         } else {
           setErroMsg("Erro totalmente desconhecido ao persistir dados.");
         }
+      } finally {
+        setLoading(false);
       }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Overlay */}
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+    <Modal title="Registrar Nova Carga" description="Entrada de estoque" onClose={onClose}>
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <ModalBody>
+          {statusMsg && <p className="rounded-[10px] bg-tint p-3 text-sm text-accent">{statusMsg}</p>}
 
-      {/* Modal Form */}
-      <form onSubmit={handleSubmit} className="relative bg-white w-200 max-h-[90vh] rounded-2xl shadow-xl overflow-hidden border border-slate-100">
-        {/* Header */}
-        <div className="flex justify-between items-center px-6 py-5 border-b border-slate-100">
-          <div>
-            <h2 className="text-xl font-bold text-[#001e40]">Registrar Nova Carga</h2>
-            <p className="text-sm text-slate-400">Entrada de estoque</p>
-          </div>
-          <button type="button" onClick={onClose} className="text-gray-400 hover:text-red-500 transition-colors">
-            <X size={22} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="p-6 overflow-y-auto max-h-[70vh] space-y-5">
-          
-          {/* LOG VISUAL DE SUCESSO/INFO */}
-          {statusMsg && (
-            <div className="p-3 rounded-lg bg-blue-50 text-blue-700 text-sm border border-blue-100">
-              {statusMsg}
-            </div>
-          )}
-
-          {/* 🔥 NOVO: LOG VISUAL DE ERRO DO BANCO DE DADOS */}
           {erroMsg && (
-            <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200 flex items-start gap-3 animate-in fade-in slide-in-from-top-2 duration-200">
-              <AlertCircle size={20} className="shrink-0 mt-0.5 text-red-500" />
+            <div role="alert" className="flex gap-2.5 rounded-[10px] border border-danger p-3 text-danger">
+              <AlertCircle size={20} className="mt-0.5 shrink-0" />
               <div>
-                <span className="font-bold block mb-0.5">Falha de Persistência</span>
-                <p className="font-medium text-red-600/90 font-mono text-xs">{erroMsg}</p>
+                <strong className="block font-semibold">Falha de Persistência</strong>
+                <p className="text-sm">{erroMsg}</p>
               </div>
             </div>
           )}
 
-          {/* 1. Produto */}
-          <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100">
-            <h3 className="font-bold text-[#001e40] mb-4">1. Produto</h3>
+          <Field label="Produto">
             <select
               name="produto"
               value={formData.produto}
               onChange={handleInputChange}
-              className="w-full border border-slate-200 rounded-xl p-3 outline-none focus:ring-4 focus:ring-blue-100 bg-white font-semibold text-slate-800"
+              className="form-control"
             >
               <option value="Galão 20L Premium">Galão 20L Premium</option>
               <option value="Galão 20L - Água Mineral Vale do Sol">Galão 20L - Água Mineral Vale do Sol</option>
             </select>
+          </Field>
+
+          {renderNumberField('quantidade', 'Quantidade', true)}
+
+          <div className="grid grid-cols-2 gap-5">
+            {renderNumberField('custo_unitario', 'Preço Custo (R$)', true)}
+            {renderNumberField('preco_venda', 'Preço Venda (R$)', true)}
+            {renderNumberField('quebras', 'Quebras (un.)')}
+            {renderNumberField('valor_quebras', 'Custo por quebra (R$)')}
           </div>
+        </ModalBody>
 
-          {/* 2. Detalhes do Estoque */}
-          <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100">
-            <h3 className="font-bold text-[#001e40] mb-4">2. Detalhes do Estoque</h3>
-            <div className="grid grid-cols-3 gap-4">
-              <input
-                name="quantidade"
-                type="text"
-                required
-                value={formData.quantidade}
-                onChange={handleInputChange}
-                placeholder="Quantidade"
-                className="border border-slate-200 rounded-xl p-3 outline-none focus:ring-4 focus:ring-blue-100 bg-white font-semibold"
-              />
-              <input
-                name="custo_unitario"
-                type="text"
-                required
-                value={formData.custo_unitario}
-                onChange={handleInputChange}
-                placeholder="Preço Custo (R$)"
-                className="border border-slate-200 rounded-xl p-3 outline-none focus:ring-4 focus:ring-blue-100 bg-white font-semibold"
-              />
-              <input
-                name="preco_venda"
-                type="text"
-                required
-                value={formData.preco_venda}
-                onChange={handleInputChange}
-                placeholder="Preço Venda (R$)"
-                className="border border-slate-200 rounded-xl p-3 outline-none focus:ring-4 focus:ring-emerald-100 bg-white font-semibold"
-              />
-            </div>
-          </div>
-
-          {/* 3 & 4. Extras */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100">
-              <h3 className="font-bold text-[#001e40] mb-4">3. Quebras</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <input
-                  name="quebras"
-                  type="text"
-                  placeholder="Quantidade un."
-                  value={formData.quebras}
-                  onChange={handleInputChange}
-                  className="border border-slate-200 rounded-xl p-3 w-full outline-none bg-white font-semibold"
-                />
-                <input
-                  name="valor_quebras"
-                  type="text"
-                  placeholder="Custo por quebra (R$)"
-                  value={formData.valor_quebras}
-                  onChange={handleInputChange}
-                  className="border border-slate-200 rounded-xl p-3 w-full outline-none bg-white font-semibold"
-                />
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex justify-end gap-3 px-6 py-5 border-t border-slate-100 bg-slate-50">
-          <button type="button" onClick={onClose} className="px-5 py-3 rounded-xl bg-slate-200 font-semibold text-slate-600 transition-colors hover:bg-slate-300">
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
             Cancelar
-          </button>
-          <button type="submit" disabled={loading} className="px-5 py-3 rounded-xl bg-[#00658d] text-white font-semibold shadow-lg shadow-blue-900/20 hover:opacity-90 disabled:opacity-50 transition-all">
+          </Button>
+          <Button type="submit" disabled={loading}>
+            <Save size={18} />
             {loading ? "Salvando..." : "Confirmar"}
-          </button>
-        </div>
+          </Button>
+        </ModalFooter>
       </form>
-    </div>
+    </Modal>
   );
 }

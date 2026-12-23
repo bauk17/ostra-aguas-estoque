@@ -1,15 +1,12 @@
-import { ArrowDown, Minus, Plus, ShoppingCart, UserRoundSearch, ChevronDown, Loader2, X, Save } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import { criarPedido } from '../repository';
 import { listarClientes } from '../../clientes/repository';
 import { listarCargas } from '../../estoque/repository';
 import type { Carga } from '../../estoque/types';
+import { Modal } from '../../../components/ui/Modal';
+import { PedidoForm, type PedidoClientOption } from './PedidoForm';
 
-interface Client {
-  id: string;
-  nome: string;
-  observacoes?: string;
-}
+const STATUS_OPTIONS = ['Pendente', 'Entregue'];
 
 interface Props {
   open: boolean;
@@ -22,7 +19,7 @@ export default function AddPedidoModal({ open, onClose, onSuccess }: Props) {
   const [loadingClientes, setLoadingClientes] = useState(false);
   const [loadingCargas, setLoadingCargas] = useState(false);
   
-  const [clientes, setClientes] = useState<Client[]>([]);
+  const [clientes, setClientes] = useState<PedidoClientOption[]>([]);
   const [cargas, setCargas] = useState<Carga[]>([]);
   const [searchCliente, setSearchCliente] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -35,7 +32,6 @@ export default function AddPedidoModal({ open, onClose, onSuccess }: Props) {
     produto: '',
     quantidade: '1',
     preco_unitario: '18.50',
-    observacoes: '',
     status: 'Pendente',
   });
 
@@ -84,7 +80,7 @@ export default function AddPedidoModal({ open, onClose, onSuccess }: Props) {
   if (!open) return null;
 
   const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target;
 
@@ -119,6 +115,23 @@ export default function AddPedidoModal({ open, onClose, onSuccess }: Props) {
     cliente.nome.toLowerCase().includes(searchCliente.toLowerCase()) ||
     (cliente.observacoes && cliente.observacoes.includes(searchCliente))
   );
+
+  const selectedClient = clientes.find((cliente) => cliente.id === formData.cliente_id);
+
+  const handleClientSearch = (text: string) => {
+    setSearchCliente(text);
+    setIsDropdownOpen(true);
+
+    if (text === '') {
+      setFormData((prev) => ({ ...prev, cliente_id: '' }));
+    }
+  };
+
+  const handleClientSelect = (cliente: PedidoClientOption) => {
+    setFormData((prev) => ({ ...prev, cliente_id: cliente.id }));
+    setSearchCliente(cliente.nome);
+    setIsDropdownOpen(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,7 +180,6 @@ export default function AddPedidoModal({ open, onClose, onSuccess }: Props) {
         produto: '',
         quantidade: '1',
         preco_unitario: '18.50',
-        observacoes: '',
         status: 'Pendente'
       });
       setSearchCliente('');
@@ -182,246 +194,29 @@ export default function AddPedidoModal({ open, onClose, onSuccess }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#001e40]/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="absolute inset-0" onClick={onClose} />
-
-      <div className="relative bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden border border-slate-100 animate-in zoom-in-95 duration-200">
-        
-        {/* Header */}
-        <div className="px-8 py-5 bg-slate-50 flex justify-between items-center border-b border-slate-100">
-          <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-[#00658d]">
-              <ShoppingCart size={20} />
-            </div>
-            <div>
-              <h3 className="font-bold text-lg text-[#001e40]">Novo Pedido</h3>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                Cadastro de Venda Direta
-              </p>
-            </div>
-          </div>
-          <button 
-            type="button" 
-            onClick={onClose}
-            className="p-2 text-slate-400 hover:bg-red-50 hover:text-red-500 rounded-full transition-colors"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-8 space-y-6">
-          
-          {/* Cliente Dropdown */}
-          <div className="space-y-1 relative" ref={dropdownRef}>
-            <label className="text-xs font-bold text-[#001e40] ml-1">Cliente</label>
-            <div className="relative group">
-              <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-[#00658d]">
-                {loadingClientes ? <Loader2 className="animate-spin" size={18} /> : <UserRoundSearch size={18} />}
-              </span>
-              <input
-                value={searchCliente}
-                onChange={(e) => {
-                  setSearchCliente(e.target.value);
-                  setIsDropdownOpen(true);
-                  if (e.target.value === '') {
-                    setFormData(prev => ({ ...prev, cliente_id: '' }));
-                  }
-                }}
-                onFocus={() => setIsDropdownOpen(true)}
-                required
-                className="w-full pl-12 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-[#00658d] transition-all outline-none text-sm font-semibold text-slate-800"
-                placeholder="Digite o nome, CPF ou CNPJ do cliente..."
-                type="text"
-              />
-              <span className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400">
-                <ChevronDown size={18} />
-              </span>
-            </div>
-
-            {isDropdownOpen && (
-              <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
-                {clientesFiltrados.length === 0 ? (
-                  <div className="p-4 text-sm text-slate-400 text-center">Nenhum cliente cadastrado</div>
-                ) : (
-                  clientesFiltrados.map((cliente) => (
-                    <button
-                      key={cliente.id}
-                      type="button"
-                      onClick={() => {
-                        setFormData(prev => ({ ...prev, cliente_id: cliente.id }));
-                        setSearchCliente(cliente.nome);
-                        setIsDropdownOpen(false);
-                      }}
-                      className="w-full text-left px-4 py-3 hover:bg-blue-50/50 transition-colors flex justify-between items-center text-sm font-semibold text-slate-700"
-                    >
-                      <span>{cliente.nome}</span>
-                      {cliente.observacoes && <span className="text-xs text-slate-400 font-normal">{cliente.observacoes}</span>}
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Carga vinculada */}
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-[#001e40] ml-1">Carga</label>
-            <div className="relative">
-              <select
-                name="carga_id"
-                value={formData.carga_id}
-                onChange={handleInputChange}
-                required
-                disabled={loadingCargas}
-                className="w-full pl-4 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-xl appearance-none focus:ring-4 focus:ring-blue-100 focus:border-[#00658d] transition-all outline-none text-sm font-semibold text-slate-800 disabled:opacity-60"
-              >
-                <option value="" disabled>
-                  {loadingCargas ? 'Carregando cargas...' : 'Selecione uma carga'}
-                </option>
-                {cargas.map((carga) => (
-                  <option key={carga.id} value={carga.id}>
-                    {carga.produto} — {carga.quantidade} un — {new Date(carga.created_at).toLocaleDateString('pt-BR')}
-                  </option>
-                ))}
-              </select>
-              <span className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400">
-                <ChevronDown size={18} />
-              </span>
-            </div>
-          </div>
-
-          {/* Produto e Quantidade Livre */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-[#001e40] ml-1">Produto</label>
-              <div className="relative">
-                <select
-                  name="produto"
-                  value={formData.produto}
-                  onChange={handleInputChange}
-                  required
-                  className="w-full pl-4 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-xl appearance-none focus:ring-4 focus:ring-blue-100 focus:border-[#00658d] transition-all outline-none text-sm font-semibold text-slate-800"
-                >
-                  <option value="" disabled>Selecione um item</option>
-                  <option value="Galão 20L - Água Mineral Vale do Sol">Galão 20L - Água Mineral Vale do Sol</option>
-                </select>
-                <span className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400">
-                  <ArrowDown size={18} />
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-[#001e40] ml-1">Quantidade</label>
-              <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl overflow-hidden focus-within:ring-4 focus-within:ring-blue-100 focus-within:border-[#00658d] transition-all">
-                <button 
-                  type="button" 
-                  onClick={() => alterarQuantidade(-1)}
-                  className="px-4 py-3.5 text-[#00658d] hover:bg-blue-50 transition-colors"
-                >
-                  <Minus size={16} />
-                </button>
-                <input
-                  name="quantidade"
-                  type="text"
-                  value={formData.quantidade}
-                  onChange={handleInputChange}
-                  className="w-full text-center bg-transparent border-none focus:ring-0 text-sm font-bold text-slate-800"
-                />
-                <button 
-                  type="button" 
-                  onClick={() => alterarQuantidade(1)}
-                  className="px-4 py-3.5 text-[#00658d] hover:bg-blue-50 transition-colors"
-                >
-                  <Plus size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Preço Unitário Livre e Valor Total */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-[#001e40] ml-1">Preço Unitário</label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400 font-bold text-sm">R$</span>
-                <input
-                  name="preco_unitario"
-                  type="text"
-                  required
-                  value={formData.preco_unitario}
-                  onChange={handleInputChange}
-                  className="w-full pl-10 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-[#00658d] transition-all outline-none text-sm font-bold text-slate-800"
-                />
-              </div>
-            </div>
-
-            <div className="bg-blue-50/50 border border-blue-100 p-4 rounded-xl flex justify-between items-center h-[50px]">
-              <span className="text-xs font-bold text-[#00658d] uppercase tracking-wider">Valor Total</span>
-              <div className="text-right flex items-baseline gap-1">
-                <span className="text-xs font-bold text-[#00658d]">R$</span>
-                <span className="text-xl font-black text-[#001e40]">
-                  {valorTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Observações de Entrega */}
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-[#001e40] ml-1">Observações de Entrega</label>
-            <textarea
-              name="observacoes"
-              value={formData.observacoes}
-              onChange={handleInputChange}
-              className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-[#00658d] transition-all outline-none text-sm font-semibold text-slate-800 resize-none"
-              placeholder="Ex: Deixar na portaria, campainha estragada..."
-              rows={2}
-            />
-          </div>
-
-          {/* Seleção do Status do Pedido */}
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-[#001e40] ml-1">Status do Pedido</label>
-            <div className="relative">
-              <select
-                name="status"
-                value={formData.status}
-                onChange={handleInputChange}
-                required
-                className="w-full pl-4 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-xl appearance-none focus:ring-4 focus:ring-blue-100 focus:border-[#00658d] transition-all outline-none text-sm font-semibold text-slate-800"
-              >
-                <option value="Pendente">Pendente</option>
-                <option value="Entregue">Entregue</option>
-              </select>
-              <span className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400">
-                <ChevronDown size={18} />
-              </span>
-            </div>
-          </div>
-
-          {/* Footer Operações */}
-          <div className="pt-4 flex justify-end gap-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-3 font-bold text-sm text-slate-500 hover:text-slate-800 transition-colors rounded-xl uppercase tracking-wider"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="bg-[#001e40] text-white px-6 py-3 rounded-xl font-bold text-sm uppercase tracking-wider flex items-center gap-2 shadow-lg hover:scale-[0.98] active:scale-95 transition-all disabled:opacity-50"
-            >
-              <Save className="text-lg" />
-              {loading ? 'Salvando...' : 'Salvar Pedido'}
-            </button>
-          </div>
-
-        </form>
-      </div>
-    </div>
+    <Modal title="Novo Pedido" description="Cadastro de venda direta" onClose={onClose}>
+      <PedidoForm
+        values={formData}
+        total={valorTotal}
+        statusOptions={STATUS_OPTIONS}
+        submitLabel="Salvar Pedido"
+        isSaving={loading}
+        cargas={cargas}
+        isLoadingCargas={loadingCargas}
+        clients={clientesFiltrados}
+        isLoadingClients={loadingClientes}
+        clientSearch={searchCliente}
+        selectedClientNote={selectedClient?.observacoes}
+        isClientListOpen={isDropdownOpen}
+        clientListRef={dropdownRef}
+        onClientSearch={handleClientSearch}
+        onClientListOpen={() => setIsDropdownOpen(true)}
+        onClientSelect={handleClientSelect}
+        onChange={handleInputChange}
+        onQuantityStep={alterarQuantidade}
+        onSubmit={handleSubmit}
+        onCancel={onClose}
+      />
+    </Modal>
   );
 }

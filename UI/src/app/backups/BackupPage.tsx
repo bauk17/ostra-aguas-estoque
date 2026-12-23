@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { confirm, save, open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import {
-  Database,
-  Download,
-  ChevronLeft,
-  ChevronRight,
-  Trash2,
-  RotateCcw,
-  Share,
-  Upload
-} from "lucide-react";
+import { Clock, Database, HardDrive, Plus, RotateCcw, Share, Trash2, Upload } from "lucide-react";
+import { Button } from "../../components/ui/Button";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Pagination } from "../../components/ui/Pagination";
+import { Stat, StatRow } from "../../components/ui/Stat";
+import { TableMessage } from "../../components/ui/TableMessage";
 import { appConfigDir, join } from "@tauri-apps/api/path"; 
 const ITENS_POR_PAGINA = 5;
 
@@ -168,142 +164,81 @@ export default function BackupsPage() {
   }, [backups, paginaAtual]);
 
   return (
-    <div className="p-8 space-y-6">
-      {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-[#001e40]">Backups</h1>
-          <p className="text-slate-500 text-sm">Gerencie os backups do banco local.</p>
-        </div>
+    <>
+      <PageHeader title="Backups" description="Gerencie os backups do banco local.">
+        <Button variant="secondary" onClick={importarBackup} disabled={loading}>
+          <Upload size={18} />
+          Importar Backup
+        </Button>
+        <Button onClick={criarNovoBackup} disabled={loading}>
+          <Plus size={18} />
+          {loading ? "Criando..." : "Criar Backup"}
+        </Button>
+      </PageHeader>
 
-        <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-          <button
-            onClick={criarNovoBackup}
-            disabled={loading}
-            className="bg-[#00658d] hover:bg-[#005577] disabled:opacity-60 disabled:cursor-not-allowed text-white px-5 py-3 rounded-xl font-semibold flex items-center gap-2"
-          >
-            <Download size={18} />
-            {loading ? "Criando..." : "Criar Backup"}
-          </button>
+      <StatRow>
+        <Stat label="Total de Backups" value={backups.length} icon={<Database size={18} />} />
+        <Stat
+          label="Espaço Utilizado"
+          value={formatarTamanho(backups.reduce((acc, curr) => acc + curr.tamanho_bytes, 0))}
+          icon={<HardDrive size={18} />}
+        />
+        <Stat
+          label="Último Backup"
+          value={backups[0]?.data ?? "-"}
+          icon={<Clock size={18} />}
+        />
+      </StatRow>
 
-          <button
-            onClick={importarBackup}
-            disabled={loading}
-            className="bg-white hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed text-[#00658d] border border-[#00658d] px-5 py-3 rounded-xl font-semibold flex items-center gap-2"
-          >
-            <Upload size={18} />
-            Importar Backup
-          </button>
-        </div>
-      </header>
-
-      {/* Estatísticas */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border p-5 border-slate-200">
-          <p className="text-xs uppercase text-slate-400 font-bold">Total de Backups</p>
-          <p className="text-3xl font-bold text-[#001e40] mt-2">{backups.length}</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border p-5 border-slate-200">
-          <p className="text-xs uppercase text-slate-400 font-bold">Espaço Utilizado</p>
-          <p className="text-3xl font-bold text-[#001e40] mt-2">
-            {formatarTamanho(backups.reduce((acc, curr) => acc + curr.tamanho_bytes, 0))}
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border p-5 border-slate-200">
-          <p className="text-xs uppercase text-slate-400 font-bold">Último Backup</p>
-          <p className="text-lg font-bold text-[#001e40] mt-2">{backups[0]?.data ?? "-"}</p>
-        </div>
-      </div>
-
-      {/* Tabela */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-        <table className="w-full">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-6 py-4 text-xs uppercase text-slate-500">Arquivo</th>
-              <th className="text-left px-6 py-4 text-xs uppercase text-slate-500">Data</th>
-              <th className="text-left px-6 py-4 text-xs uppercase text-slate-500">Tamanho</th>
-              <th className="text-left px-6 py-4 text-xs uppercase text-slate-500">Ações</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {backupsPaginados.length > 0 ? (
-              backupsPaginados.map((backup) => (
-                <tr key={backup.nome} className="border-b border-slate-100 hover:bg-slate-50">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <Database size={18} className="text-blue-600" />
-                      <span className="font-medium">{backup.nome}</span>
-                    </div>
-                  </td>
-
-                  <td className="px-6 py-4 text-slate-500">{backup.data}</td>
-                  <td className="px-6 py-4 text-slate-500">{formatarTamanho(backup.tamanho_bytes)}</td>
-                  <td className="px-6 py-4">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => restaurarBackup(backup.nome)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 transition-all"
-                      >
-                        <RotateCcw size={16} />
-                        Restaurar
-                      </button>
-
-                      <button
-                        onClick={() => excluirBackup(backup.nome)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition-all"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                      
-                      <button
-                        onClick={() => exportarBackup(backup.nome)}
-                        className="px-3 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 transition-all"
-                      >
-                        <Share size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={4} className="text-center py-10 text-slate-400">
-                  Nenhum backup encontrado.
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>Arquivo</th>
+            <th>Data</th>
+            <th>Tamanho</th>
+            <th className="numeric">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {backupsPaginados.length > 0 ? (
+            backupsPaginados.map((backup) => (
+              <tr key={backup.nome}>
+                <td className="break-all font-semibold">{backup.nome}</td>
+                <td>{backup.data}</td>
+                <td className="whitespace-nowrap">{formatarTamanho(backup.tamanho_bytes)}</td>
+                <td>
+                  <div className="flex justify-end gap-2">
+                    <Button variant="secondary" onClick={() => restaurarBackup(backup.nome)}>
+                      <RotateCcw size={16} />
+                      Restaurar
+                    </Button>
+                    <Button variant="secondary" onClick={() => exportarBackup(backup.nome)}>
+                      <Share size={16} />
+                      Exportar
+                    </Button>
+                    <Button
+                      variant="dangerIcon"
+                      aria-label={`Excluir backup ${backup.nome}`}
+                      onClick={() => excluirBackup(backup.nome)}
+                    >
+                      <Trash2 size={18} />
+                    </Button>
+                  </div>
                 </td>
               </tr>
-            )}
-          </tbody>
-        </table>
+            ))
+          ) : (
+            <TableMessage columns={4} message="Nenhum backup encontrado." />
+          )}
+        </tbody>
+      </table>
 
-        {/* Paginação */}
-        <div className="flex justify-between items-center px-6 py-4 border-t border-slate-200 bg-slate-50">
-          <span className="text-sm text-slate-500">
-            Página {paginaAtual} de {Math.max(totalPaginas, 1)}
-          </span>
-
-          <div className="flex gap-2">
-            <button
-              onClick={() => setPaginaAtual((p) => Math.max(1, p - 1))}
-              disabled={paginaAtual === 1}
-              className="p-2 border rounded-lg disabled:opacity-50"
-            >
-              <ChevronLeft size={18} />
-            </button>
-
-            <button
-              onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, p + 1))}
-              disabled={paginaAtual === totalPaginas || totalPaginas === 0}
-              className="p-2 border rounded-lg disabled:opacity-50"
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+      <Pagination
+        page={paginaAtual}
+        totalPages={totalPaginas}
+        onChange={setPaginaAtual}
+        summary={`${backups.length} backups`}
+      />
+    </>
   );
 }

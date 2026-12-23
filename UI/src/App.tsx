@@ -24,10 +24,10 @@ function App() {
 
   return (
     <BrowserRouter>
-      <div className="flex min-h-screen bg-background">
+      <div className="flex min-h-screen bg-canvas text-ink">
         <Sidebar />
 
-        <main className="flex-1 ml-64">
+        <main className="ml-52 min-w-0 flex-1 px-9 py-8">
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" />} />
             <Route path="/dashboard" element={<DashboardPage />} />
