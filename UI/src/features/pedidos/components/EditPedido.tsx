@@ -209,7 +209,7 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
       alert('Pedido atualizado com sucesso!');
     } catch (error) {
       console.error('Erro ao atualizar pedido:', error);
-      alert('Erro ao atualizar o pedido no banco de dados.');
+      alert(typeof error === 'string' ? error : 'Erro ao atualizar o pedido no banco de dados.');
     } finally {
       setLoading(false);
     }

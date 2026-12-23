@@ -7,6 +7,13 @@ use crate::{
     services::pedido_service::PedidoService,
 };
 
+fn mensagem_de_erro(error: rusqlite::Error) -> String {
+    match error {
+        rusqlite::Error::InvalidParameterName(mensagem) => mensagem,
+        outro => outro.to_string(),
+    }
+}
+
 #[tauri::command]
 pub fn listar_pedidos(
     db: State<DbState>,
@@ -33,7 +40,7 @@ pub fn atualizar_pedido(
 ) -> Result<(), String> {
 
     PedidoService::atualizar(&db, &pedido)
-        .map_err(|e| e.to_string())
+        .map_err(mensagem_de_erro)
 }
 
 #[tauri::command]
