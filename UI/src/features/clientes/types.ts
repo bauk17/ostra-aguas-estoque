@@ -3,5 +3,6 @@ export type Cliente = {
   nome: string;
   telefone?: string;
   endereco?: string;
+  observacoes?: string;
   created_at: string;
 };

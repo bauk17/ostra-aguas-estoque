@@ -32,6 +32,7 @@ export default function EditClienteModal({
     nome: '',
     telefone: '',
     endereco: '',
+    observacoes: '',
   });
 
   // Preenche o formulário quando o cliente selecionado muda
@@ -41,6 +42,7 @@ export default function EditClienteModal({
         nome: cliente.nome || '',
         telefone: cliente.telefone || '',
         endereco: cliente.endereco || '',
+        observacoes: cliente.observacoes || '',
       });
     }
   }, [open, cliente]);
@@ -76,6 +78,7 @@ export default function EditClienteModal({
         nome: formData.nome.trim(),
         telefone: formData.telefone.trim(), 
         endereco: formData.endereco.trim(),
+        observacoes: formData.observacoes.trim() || undefined,
         created_at: cliente.created_at,
       };
 
@@ -231,6 +234,7 @@ export default function EditClienteModal({
 
               <textarea
                 name="observacoes"
+                value={formData.observacoes}
                 onChange={handleInputChange}
                 rows={3}
                 disabled={loading}
