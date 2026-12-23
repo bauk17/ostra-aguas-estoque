@@ -3,30 +3,20 @@ import { NavLink } from 'react-router-dom';
 import {
   ChartColumn,
   DatabaseBackup,
-  Download,
   LayoutDashboard,
   Moon,
   Package,
-  RefreshCw,
   ShoppingCart,
   Sun,
   Tag,
   Users,
 } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
-import { useUpdateCheck } from '../../hooks/useUpdateCheck';
 import { BottleIcon } from '../ui/BottleIcon';
-import { Button } from '../ui/Button';
+import { UpdatePanel } from './UpdatePanel';
 
 export const Sidebar = () => {
-  const { isChecking, progress, statusText, checkForUpdates } = useUpdateCheck();
   const { isDark, toggleTheme } = useTheme();
-
-  const buttonLabel = isChecking
-    ? progress > 0
-      ? `Atualizando ${Math.round(progress)}%`
-      : 'Verificando...'
-    : 'Atualizar';
 
   return (
     <aside className="fixed left-0 top-0 z-50 flex h-full w-52 flex-col overflow-y-auto border-r border-line bg-canvas px-3 pb-4 pt-6">
@@ -58,26 +48,7 @@ export const Sidebar = () => {
           {isDark ? 'Modo claro' : 'Modo escuro'}
         </button>
 
-        <Button
-          variant="secondary"
-          onClick={() => checkForUpdates(false)}
-          disabled={isChecking}
-          className="w-full"
-        >
-          {isChecking ? <RefreshCw size={16} className="animate-spin" /> : <Download size={16} />}
-          {buttonLabel}
-        </Button>
-
-        {isChecking && (
-          <div className="h-1.5 overflow-hidden rounded-full bg-tint">
-            <div
-              className="h-full rounded-full bg-accent transition-all duration-300"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        )}
-
-        <p className="px-1 text-xs text-muted">{statusText}</p>
+        <UpdatePanel />
       </div>
     </aside>
   );

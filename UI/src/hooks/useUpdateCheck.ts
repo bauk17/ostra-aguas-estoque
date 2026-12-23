@@ -1,102 +1,179 @@
-import { useEffect, useState } from 'react';
-import { check } from '@tauri-apps/plugin-updater';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getVersion } from '@tauri-apps/api/app';
 import { confirm, message } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
+import { check, type Update } from '@tauri-apps/plugin-updater';
+
+export type UpdateStatus =
+  | 'checking'
+  | 'upToDate'
+  | 'available'
+  | 'downloading'
+  | 'installing'
+  | 'checkFailed';
+
+const CHECK_INTERVAL_MS = 60 * 60 * 1000;
+
+function getErrorReason(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return String(error);
+}
+
+async function showUpdateError(summary: string, error: unknown) {
+  const reason = getErrorReason(error);
+
+  await message(`${summary}\n\nMotivo: ${reason}`, {
+    title: 'Erro de atualização',
+    kind: 'error',
+  });
+}
 
 export const useUpdateCheck = () => {
-  const [isChecking, setIsChecking] = useState(false);
+  const [status, setStatus] = useState<UpdateStatus>('checking');
   const [progress, setProgress] = useState(0);
-  const [statusText, setStatusText] = useState('Pronto para verificar atualizações');
+  const [currentVersion, setCurrentVersion] = useState('');
+  const [newVersion, setNewVersion] = useState('');
+  const updateRef = useRef<Update | null>(null);
+  const isBusyRef = useRef(false);
 
-  const checkForUpdates = async (autoCheck = false) => {
-    setIsChecking(true);
+  const downloadAndInstall = useCallback(async (update: Update) => {
+    let failureSummary = 'Não foi possível baixar a atualização.';
+    let downloadedBytes = 0;
+    let totalBytes = 0;
+
     setProgress(0);
-    setStatusText(autoCheck ? 'Verificando atualizações...' : 'Verificando atualização...');
+    setStatus('downloading');
 
     try {
-      const update = await check();
-
-      if (!update) {
-        const messageText = 'Você já está na versão mais recente.';
-        setStatusText(messageText);
-
-        if (!autoCheck) {
-          await message(messageText, {
-            title: 'Atualizações',
-            kind: 'info',
-          });
+      await update.download((event) => {
+        if (event.event === 'Started') {
+          totalBytes = event.data.contentLength ?? 0;
+          return;
         }
-        return;
-      }
 
-      setStatusText(`Nova versão disponível: ${update.version}`);
+        if (event.event === 'Progress' && totalBytes > 0) {
+          downloadedBytes += event.data.chunkLength;
+          setProgress(Math.min((downloadedBytes / totalBytes) * 100, 100));
+        }
+      });
 
-      const shouldUpdate = await confirm(
-        `Nova versão disponível: ${update.version}\n\n${update.body || 'Deseja instalar agora?'}`,
+      failureSummary = 'Não foi possível instalar a atualização.';
+      setStatus('installing');
+      await update.install();
+
+      failureSummary = 'A atualização foi instalada, mas o app não reiniciou. Feche e abra novamente.';
+      await relaunch();
+    } catch (error) {
+      console.error(failureSummary, error);
+      setStatus('available');
+      await showUpdateError(failureSummary, error);
+    }
+  }, []);
+
+  const offerUpdate = useCallback(
+    async (update: Update) => {
+      const isAccepted = await confirm(
+        `A versão ${update.version} está disponível. A versão atual é a ${update.currentVersion}.\n\nO app será fechado e aberto novamente. Deseja instalar agora?`,
         {
           title: 'Atualização disponível',
           okLabel: 'Baixar e instalar',
           cancelLabel: 'Agora não',
-        }
+        },
       );
 
-      if (!shouldUpdate) {
-        setStatusText('Atualização cancelada pelo usuário.');
+      if (!isAccepted) {
         return;
       }
 
-      setStatusText('Iniciando download da atualização...');
+      await downloadAndInstall(update);
+    },
+    [downloadAndInstall],
+  );
 
-      let downloaded = 0;
-      let contentLength = 0;
+  const findUpdate = useCallback(async (isManual: boolean): Promise<Update | null> => {
+    setStatus('checking');
 
-      await update.downloadAndInstall((event) => {
-        switch (event.event) {
-          case 'Started':
-            contentLength = event.data.contentLength ?? 0;
-            setProgress(0);
-            setStatusText('Preparando download da atualização...');
-            break;
-          case 'Progress':
-            downloaded += event.data.chunkLength;
-            const nextProgress = contentLength > 0 ? Math.min((downloaded / contentLength) * 100, 100) : 0;
-            setProgress(nextProgress);
-            setStatusText(`Baixando atualização... ${Math.round(nextProgress)}%`);
-            break;
-          case 'Finished':
-            setProgress(100);
-            setStatusText('Download concluído. Instalando atualização...');
-            break;
-          default:
-            break;
-        }
-      });
+    try {
+      const update = await check();
+      updateRef.current = update;
+      setNewVersion(update?.version ?? '');
+      setStatus(update ? 'available' : 'upToDate');
 
-      setStatusText('Atualização instalada. Reiniciando o aplicativo...');
-      await relaunch();
+      return update;
     } catch (error) {
-      console.error('Erro ao verificar atualizações:', error);
-      setStatusText('Não foi possível verificar atualizações no momento.');
+      console.error('Erro ao buscar atualizações:', error);
+      setStatus('checkFailed');
 
-      if (!autoCheck) {
-        await message('Não foi possível verificar atualizações no momento. Tente novamente mais tarde.', {
-          title: 'Erro de atualização',
-          kind: 'error',
-        });
+      if (isManual) {
+        await showUpdateError('Não foi possível buscar atualizações.', error);
       }
-    } finally {
-      setIsChecking(false);
-    }
-  };
 
-  useEffect(() => {
-    checkForUpdates(true);
+      return null;
+    }
   }, []);
 
+  const runExclusively = useCallback(async (task: () => Promise<void>) => {
+    if (isBusyRef.current) {
+      return;
+    }
+
+    isBusyRef.current = true;
+
+    try {
+      await task();
+    } catch (error) {
+      console.error('Erro no processo de atualização:', error);
+    } finally {
+      isBusyRef.current = false;
+    }
+  }, []);
+
+  const handleUpdateClick = useCallback(
+    () =>
+      runExclusively(async () => {
+        const update = updateRef.current ?? (await findUpdate(true));
+
+        if (update) {
+          await offerUpdate(update);
+        }
+      }),
+    [findUpdate, offerUpdate, runExclusively],
+  );
+
+  useEffect(() => {
+    getVersion()
+      .then(setCurrentVersion)
+      .catch((error) => console.error('Erro ao ler a versão do app:', error));
+
+    void runExclusively(async () => {
+      const update = await findUpdate(false);
+
+      if (update) {
+        await offerUpdate(update);
+      }
+    });
+
+    const intervalId = window.setInterval(() => {
+      if (updateRef.current) {
+        return;
+      }
+
+      void runExclusively(async () => {
+        await findUpdate(false);
+      });
+    }, CHECK_INTERVAL_MS);
+
+    return () => window.clearInterval(intervalId);
+  }, [findUpdate, offerUpdate, runExclusively]);
+
   return {
-    isChecking,
+    status,
     progress,
-    statusText,
-    checkForUpdates,
+    currentVersion,
+    newVersion,
+    handleUpdateClick,
   };
 };
