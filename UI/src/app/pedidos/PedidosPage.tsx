@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { listen } from '@tauri-apps/api/event';
+import { confirm } from '@tauri-apps/plugin-dialog';
 
 import {
   CheckCircle2,
-  ChevronDown,
   Clock,
   Edit3,
   Filter,
@@ -19,7 +19,6 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { Stat, StatRow } from '../../components/ui/Stat';
-import { StatusBadge } from '../../components/ui/StatusBadge';
 import { TableMessage } from '../../components/ui/TableMessage';
 import { formatCurrency } from '../../utilities/formatCurrency';
 
@@ -27,7 +26,11 @@ import AddPedidoModal from "../../features/pedidos/components/AddPedido";
 
 import EditPedidoModal from '../../features/pedidos/components/EditPedido';
 
+import { StatusMenu } from '../../features/pedidos/components/StatusMenu';
+
 import { formatarData } from '../../utilities/formatarData';
+
+import { toLocalDateKey } from '../../utilities/toLocalDateKey';
 
 import { listarPedidos, atualizarStatusPedido, deletarPedido } from "../../features/pedidos/repository";
 
@@ -101,7 +104,6 @@ const PedidosPage: React.FC = () => {
 
   const itensPorPagina = 5;
 
-  const [statusMenuId, setStatusMenuId] = useState<string | null>(null);
 
 
 
@@ -199,7 +201,7 @@ const PedidosPage: React.FC = () => {
 
     if (pedido.created_at) {
 
-      const dataPedidoFormatada = pedido.created_at.split('T')[0];
+      const dataPedidoFormatada = toLocalDateKey(pedido.created_at);
 
 
 
@@ -247,7 +249,7 @@ const PedidosPage: React.FC = () => {
       return;
     }
 
-    const confirmar = window.confirm(`Deseja realmente excluir o pedido de ${pedidoExistente.cliente}?`);
+    const confirmar = await confirm(`Deseja realmente excluir o pedido de ${pedidoExistente.cliente}?`);
     if (!confirmar) return;
 
     try {
@@ -278,8 +280,6 @@ const alterarStatus = async (
           : pedido
       )
     );
-
-    setStatusMenuId(null);
 
   } catch (err) {
     console.error(err);
@@ -363,16 +363,16 @@ const alterarStatus = async (
         </div>
       )}
 
-      <table className="data-table">
+      <table className="data-table table-fixed">
         <thead>
           <tr>
-            <th>Cliente</th>
-            <th>Produto e Carga</th>
-            <th className="numeric">Qtd.</th>
-            <th className="numeric">Valor Total</th>
-            <th>Data do Pedido</th>
-            <th>Status</th>
-            <th className="numeric">Ações</th>
+            <th className="w-[18%]">Cliente</th>
+            <th className="w-[21%]">Produto e Carga</th>
+            <th className="numeric w-[6%]">Qtd.</th>
+            <th className="numeric w-[14%]">Valor Total</th>
+            <th className="w-[12%]">Data</th>
+            <th className="w-[16%]">Status</th>
+            <th className="numeric w-[13%]">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -385,13 +385,15 @@ const alterarStatus = async (
               <tr key={pedido.id}>
                 <td>
                   <span className="block font-semibold">{pedido.cliente}</span>
-                  <span className="block text-sm text-muted">{pedido.endereco}</span>
+                  <span className="block truncate text-sm text-muted" title={pedido.endereco}>
+                    {pedido.endereco}
+                  </span>
                 </td>
                 <td>
                   <span className="block">{pedido.produto}</span>
                   <span className="block text-sm text-muted">
                     {pedido.carga_created_at
-                      ? `Carga de ${formatarData(pedido.carga_created_at)}`
+                      ? `Carga de ${new Date(pedido.carga_created_at).toLocaleDateString('pt-BR')}`
                       : 'Sem carga'}
                   </span>
                 </td>
@@ -400,33 +402,12 @@ const alterarStatus = async (
                   {formatCurrency(Number(pedido.valor_total))}
                 </td>
                 <td className="text-muted">{formatarData(pedido.created_at)}</td>
-                <td className="relative">
-                  <button
-                    type="button"
-                    aria-expanded={statusMenuId === pedido.id}
-                    onClick={() => setStatusMenuId(statusMenuId === pedido.id ? null : pedido.id)}
-                    className="flex h-10 items-center gap-1"
-                  >
-                    <StatusBadge status={pedido.status} />
-                    <ChevronDown size={15} className="text-muted" />
-                  </button>
-
-                  {statusMenuId === pedido.id && (
-                    <div className="absolute z-40 w-40 overflow-hidden rounded-[10px] border border-line bg-panel shadow-lg">
-                      {statusOptions.map((status) => (
-                        <button
-                          key={status}
-                          type="button"
-                          onClick={() => alterarStatus(pedido.id, status)}
-                          className={`flex h-11 w-full items-center px-4 hover:bg-tint ${
-                            status === pedido.status ? 'bg-tint' : ''
-                          }`}
-                        >
-                          <StatusBadge status={status} />
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                <td>
+                  <StatusMenu
+                    status={pedido.status}
+                    options={statusOptions}
+                    onSelect={(status) => alterarStatus(pedido.id, status)}
+                  />
                 </td>
                 <td className="numeric whitespace-nowrap">
                   <Button

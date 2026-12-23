@@ -25,6 +25,10 @@ function VariacaoBadge({ variacao }: { variacao: number | null }) {
     return null;
   }
 
+  if (variacao === 0) {
+    return <span title="Em relação ao mesmo período do mês passado">0%</span>;
+  }
+
   const emQueda = variacao < 0;
   const Icone = emQueda ? TrendingDown : TrendingUp;
 
@@ -133,7 +137,7 @@ export default function DashboardPage() {
             ) : (
               pedidosRecentes.map((pedido) => (
                 <tr key={pedido.id}>
-                  <td className="text-muted">#OA-{pedido.id.substring(0, 4).toUpperCase()}</td>
+                  <td className="whitespace-nowrap text-muted">#OA-{pedido.id.substring(0, 4).toUpperCase()}</td>
                   <td className="font-semibold">{pedido.cliente}</td>
                   <td>
                     {pedido.quantidade}x {pedido.produto ? pedido.produto.split(' - ')[0] : ''}

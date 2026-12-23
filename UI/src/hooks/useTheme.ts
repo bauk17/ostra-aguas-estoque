@@ -12,7 +12,6 @@ function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
 }
 
-// Runs before the first render so the window never flashes the wrong theme.
 export function applyStoredTheme() {
   applyTheme(readStoredTheme());
 }

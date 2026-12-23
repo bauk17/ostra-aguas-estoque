@@ -6,11 +6,22 @@ interface ModalProps {
   title: string;
   description?: string;
   onClose: () => void;
+  isDismissible?: boolean;
   children: ReactNode;
 }
 
-export function Modal({ title, description, onClose, children }: ModalProps) {
+export function Modal({
+  title,
+  description,
+  onClose,
+  isDismissible = false,
+  children,
+}: ModalProps) {
   useEffect(() => {
+    if (!isDismissible) {
+      return;
+    }
+
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose();
@@ -19,11 +30,14 @@ export function Modal({ title, description, onClose, children }: ModalProps) {
 
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
+  }, [isDismissible, onClose]);
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div
+        className="absolute inset-0 bg-black/50"
+        onClick={isDismissible ? onClose : undefined}
+      />
 
       <div
         role="dialog"

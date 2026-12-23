@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { listen } from '@tauri-apps/api/event';
+import { confirm } from '@tauri-apps/plugin-dialog';
 import {
   AlertCircle,
   CircleDollarSign,
@@ -23,6 +24,7 @@ import type { Carga } from '../../features/estoque/types';
 import AddCargaModal from '../../features/estoque/components/AddCarga';
 import { calcularCustoQuebras, calcularLucro } from '../../features/estoque/utils/calcularLucro';
 import { formatCurrency } from '../../utilities/formatCurrency';
+import { toLocalDateKey } from '../../utilities/toLocalDateKey';
 
 export default function CargasPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -73,7 +75,7 @@ export default function CargasPage() {
 
   // --- NOVA FUNÇÃO PARA DELETAR CARGA ---
   const handleDeletarCarga = async (id: string | number) => {
-    const confirmar = window.confirm("Tem certeza que deseja excluir este registro de carga permanentemente?");
+    const confirmar = await confirm("Tem certeza que deseja excluir este registro de carga permanentemente?");
     if (!confirmar) return;
 
     const idString = String(id);
@@ -100,11 +102,7 @@ export default function CargasPage() {
   const cargasFiltradas = cargas.filter((carga) => {
     if (!carga.created_at) return true;
 
-    const dataCarga = new Date(carga.created_at);
-    const ano = dataCarga.getFullYear();
-    const mes = String(dataCarga.getMonth() + 1).padStart(2, '0');
-    const dia = String(dataCarga.getDate()).padStart(2, '0');
-    const dataCargaString = `${ano}-${mes}-${dia}`;
+    const dataCargaString = toLocalDateKey(carga.created_at);
 
     if (dataInicio && dataCargaString < dataInicio) return false;
     if (dataFim && dataCargaString > dataFim) return false;
@@ -160,7 +158,7 @@ export default function CargasPage() {
           icon={<CircleDollarSign size={18} />}
         />
         <Stat
-          label="Total em Quebras"
+          label="Quebras"
           value={formatCurrency(valorTotalQuebras)}
           icon={<AlertCircle size={18} />}
           tone="danger"

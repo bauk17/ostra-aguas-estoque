@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { listen } from '@tauri-apps/api/event';
+import { confirm } from '@tauri-apps/plugin-dialog';
 import { Edit3, Trash2, UserPlus, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -93,17 +94,21 @@ const ClientesPage = () => {
   // Calcula a quantidade total de páginas
   const totalPaginas = Math.ceil(clientesFiltrados.length / itensPorPagina);
 
-  function handleDeletarCliente(id: string): void {
-    if (confirm("Tem certeza que deseja deletar este cliente? Esta ação não pode ser desfeita.")) {
-      excluirCliente(id)
-        .then(() => {
-          // Após deletar, recarrega a lista de clientes para refletir a mudança
-          carregarClientes();
-        })
-        .catch((error) => {
-          console.error("Erro ao deletar cliente:", error);
-          alert(typeof error === 'string' ? error : 'Não foi possível deletar o cliente.');
-        });
+  async function handleDeletarCliente(id: string): Promise<void> {
+    const isConfirmed = await confirm(
+      "Tem certeza que deseja deletar este cliente? Esta ação não pode ser desfeita.",
+    );
+
+    if (!isConfirmed) {
+      return;
+    }
+
+    try {
+      await excluirCliente(id);
+      await carregarClientes();
+    } catch (error) {
+      console.error("Erro ao deletar cliente:", error);
+      alert(typeof error === 'string' ? error : 'Não foi possível deletar o cliente.');
     }
   }
 

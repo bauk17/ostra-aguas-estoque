@@ -92,6 +92,7 @@ export default function MovimentacaoDetalhes({ movimentacao, onClose }: Props) {
       title="Detalhes da Movimentação"
       description={formatMovimentacaoDescricao(movimentacao)}
       onClose={onClose}
+      isDismissible
     >
       <ModalBody>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">

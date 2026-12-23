@@ -18,7 +18,7 @@ const TONE_CLASSES: Record<StatTone, string> = {
 };
 
 export function StatRow({ children }: { children: ReactNode }) {
-  return <section className="mb-7 flex flex-wrap gap-x-7 gap-y-5">{children}</section>;
+  return <section className="mb-7 flex flex-wrap gap-x-6 xl:gap-x-7 gap-y-5">{children}</section>;
 }
 
 export function Stat({ label, value, icon, note, tone = 'default' }: StatProps) {
@@ -28,7 +28,7 @@ export function Stat({ label, value, icon, note, tone = 'default' }: StatProps) 
         {icon && <span className={TONE_CLASSES[tone]}>{icon}</span>}
         {label}
       </p>
-      <p className="mt-0.5 text-[28px] font-semibold leading-tight tracking-tight">{value}</p>
+      <p className="mt-0.5 text-2xl xl:text-[28px] font-semibold leading-tight tracking-tight">{value}</p>
       {note && <div className="text-sm text-muted">{note}</div>}
     </div>
   );
