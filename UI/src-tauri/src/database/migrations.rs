@@ -29,6 +29,42 @@ fn add_column_if_not_exists(
     Ok(())
 }
 
+fn create_produtos_table(conn: &Connection) -> rusqlite::Result<()> {
+    let table_exists: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'produtos')",
+        [],
+        |row| row.get(0),
+    )?;
+
+    if table_exists {
+        return Ok(());
+    }
+
+    let tx = conn.unchecked_transaction()?;
+
+    tx.execute_batch(
+        "
+        CREATE TABLE produtos (
+            id TEXT PRIMARY KEY,
+            nome TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL
+        );
+
+        INSERT INTO produtos (id, nome, created_at)
+        SELECT lower(hex(randomblob(16))), nome, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        FROM (
+            SELECT 'Galão 20L Premium' AS nome
+            UNION SELECT 'Galão 20L - Água Mineral Vale do Sol'
+            UNION SELECT trim(produto) FROM cargas
+            UNION SELECT trim(produto) FROM pedidos
+        )
+        WHERE nome <> '';
+        ",
+    )?;
+
+    tx.commit()
+}
+
 pub fn run_migrations(conn: &Connection) -> Result<(), String> {
 
     conn.execute_batch(
@@ -115,6 +151,8 @@ pub fn run_migrations(conn: &Connection) -> Result<(), String> {
     [],
     )
     .map_err(|e| e.to_string())?;
+
+    create_produtos_table(conn).map_err(|e| e.to_string())?;
 
     Ok(())
 }

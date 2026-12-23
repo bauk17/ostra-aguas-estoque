@@ -5,6 +5,7 @@ import { Field } from '../../../components/ui/Field';
 import { ModalBody, ModalFooter } from '../../../components/ui/Modal';
 import { formatCurrency } from '../../../utilities/formatCurrency';
 import type { Carga } from '../../estoque/types';
+import type { Produto } from '../../produtos/types';
 
 export interface PedidoClientOption {
   id: string;
@@ -27,6 +28,7 @@ interface PedidoFormProps {
   statusOptions: readonly string[];
   submitLabel: string;
   isSaving: boolean;
+  produtos: Produto[];
   cargas: Carga[];
   isLoadingCargas: boolean;
   clients: PedidoClientOption[];
@@ -44,14 +46,14 @@ interface PedidoFormProps {
   onCancel: () => void;
 }
 
-const DEFAULT_PRODUCT = 'Galão 20L - Água Mineral Vale do Sol';
+function getProductOptions(produtos: Produto[], currentProduct: string): string[] {
+  const productNames = produtos.map((produto) => produto.nome);
 
-function getProductOptions(currentProduct: string): string[] {
-  if (!currentProduct || currentProduct === DEFAULT_PRODUCT) {
-    return [DEFAULT_PRODUCT];
+  if (!currentProduct || productNames.includes(currentProduct)) {
+    return productNames;
   }
 
-  return [DEFAULT_PRODUCT, currentProduct];
+  return [...productNames, currentProduct];
 }
 
 export function PedidoForm({
@@ -60,6 +62,7 @@ export function PedidoForm({
   statusOptions,
   submitLabel,
   isSaving,
+  produtos,
   cargas,
   isLoadingCargas,
   clients,
@@ -76,6 +79,8 @@ export function PedidoForm({
   onSubmit,
   onCancel,
 }: PedidoFormProps) {
+  const productOptions = getProductOptions(produtos, values.produto);
+
   return (
     <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
       <ModalBody>
@@ -155,7 +160,7 @@ export function PedidoForm({
             <option value="" disabled>
               Selecione um item
             </option>
-            {getProductOptions(values.produto).map((product) => (
+            {productOptions.map((product) => (
               <option key={product} value={product}>
                 {product}
               </option>

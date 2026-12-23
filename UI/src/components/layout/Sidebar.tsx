@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ShoppingCart,
   Sun,
+  Tag,
   Users,
 } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
@@ -40,6 +41,7 @@ export const Sidebar = () => {
       <nav aria-label="Principal" className="flex-1 space-y-0.5">
         <NavItem to="/dashboard" icon={<LayoutDashboard size={20} />} label="Dashboard" />
         <NavItem to="/cargas" icon={<Package size={20} />} label="Cargas" />
+        <NavItem to="/produtos" icon={<Tag size={20} />} label="Produtos" />
         <NavItem to="/clientes" icon={<Users size={20} />} label="Clientes" />
         <NavItem to="/pedidos" icon={<ShoppingCart size={20} />} label="Pedidos" />
         <NavItem to="/movimentacoes" icon={<ChartColumn size={20} />} label="Relatório" />

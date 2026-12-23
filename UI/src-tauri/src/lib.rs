@@ -11,6 +11,7 @@ use commands::carga::*;
 use commands::cliente::*;
 use commands::movimentacao::*;
 use commands::pedido::*;
+use commands::produto::*;
 use commands::vendas_mes::{obter_metricas_dashboard, obter_vendas_mes};
 use tauri::Manager;
 use database::connection::DbState;
@@ -74,6 +75,12 @@ pub fn run() {
             atualizar_pedido,
             atualizar_status_pedido,
             excluir_pedido,
+
+            // Produtos
+            listar_produtos,
+            criar_produto,
+            atualizar_produto,
+            excluir_produto,
 
             // Dashboard
             obter_metricas_dashboard,

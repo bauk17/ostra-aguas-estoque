@@ -3,6 +3,9 @@ import { AlertCircle, Save } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
 import { Field } from "../../../components/ui/Field";
 import { Modal, ModalBody, ModalFooter } from "../../../components/ui/Modal";
+import { listarProdutos } from '../../produtos/repository';
+import type { Produto } from '../../produtos/types';
+import { parseInteger } from '../../../utilities/parseInteger';
 import { criarCargaService } from '../services/criarCargaService';
 
 interface Props {
@@ -16,11 +19,13 @@ type NumericField = 'quantidade' | 'custo_unitario' | 'preco_venda' | 'quebras' 
 
 export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: Props) {
   const [loading, setLoading] = useState(false);
+  const [produtos, setProdutos] = useState<Produto[]>([]);
+  const [isLoadingProdutos, setIsLoadingProdutos] = useState(true);
   const [erroMsg, setErroMsg] = useState<string | null>(null); // 👈 Estado para armazenar o erro do banco
 
   // Mantendo como strings internamente para digitação completamente livre
   const [formData, setFormData] = useState({
-    produto: 'Galão 20L Premium',
+    produto: '',
     quantidade: '',
     custo_unitario: '',
     preco_venda: '',
@@ -36,7 +41,30 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
     }
   }, [open]);
 
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const loadProdutos = async () => {
+      try {
+        const loadedProdutos = await listarProdutos();
+        setProdutos(loadedProdutos);
+      } catch (error) {
+        console.error('Erro ao carregar produtos:', error);
+        setErroMsg('Não foi possível carregar os produtos.');
+      } finally {
+        setIsLoadingProdutos(false);
+      }
+    };
+
+    setIsLoadingProdutos(true);
+    void loadProdutos();
+  }, [open]);
+
   if (!open) return null;
+
+  const hasNoProdutos = !isLoadingProdutos && produtos.length === 0;
 
   const renderNumberField = (name: NumericField, label: string, required = false) => (
     <Field label={label}>
@@ -64,14 +92,26 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const qtd = parseInteger(formData.quantidade);
+    const quebras = formData.quebras.trim() === '' ? 0 : parseInteger(formData.quebras);
+
+    if (qtd === null || qtd === 0) {
+      setErroMsg('Informe a quantidade em número inteiro, sem ponto nem vírgula.');
+      return;
+    }
+
+    if (quebras === null) {
+      setErroMsg('Informe as quebras em número inteiro, sem ponto nem vírgula.');
+      return;
+    }
+
     setLoading(true);
     setErroMsg(null); // Reseta o erro antes de tentar uma nova inserção
 
     // Validação e coerção de tipo estrita antes do envio ao Service/Banco
-    const qtd = Number(formData.quantidade) || 0;
     const custo = parseFloat(formData.custo_unitario.replace(',', '.')) || 0;
     const venda = parseFloat(formData.preco_venda.replace(',', '.')) || 0;
-    const quebras = Number(formData.quebras) || 0;
     const valorQuebras = parseFloat(formData.valor_quebras.replace(',', '.')) || 0;
     const retornaveis = Number(formData.retornaveis) || 0;
 
@@ -91,7 +131,7 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
       
       // Reseta o estado interno do modal
       setFormData({
-        produto: 'Galão 20L Premium',
+        produto: '',
         quantidade: '',
         custo_unitario: '',
         preco_venda: '',
@@ -128,7 +168,7 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
             <div role="alert" className="flex gap-2.5 rounded-[10px] border border-danger p-3 text-danger">
               <AlertCircle size={20} className="mt-0.5 shrink-0" />
               <div>
-                <strong className="block font-semibold">Falha de Persistência</strong>
+                <strong className="block font-semibold">Não foi possível registrar</strong>
                 <p className="text-sm">{erroMsg}</p>
               </div>
             </div>
@@ -139,12 +179,26 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
               name="produto"
               value={formData.produto}
               onChange={handleInputChange}
+              required
+              disabled={isLoadingProdutos}
               className="form-control"
             >
-              <option value="Galão 20L Premium">Galão 20L Premium</option>
-              <option value="Galão 20L - Água Mineral Vale do Sol">Galão 20L - Água Mineral Vale do Sol</option>
+              <option value="" disabled>
+                {isLoadingProdutos ? 'Carregando produtos...' : 'Selecione um produto'}
+              </option>
+              {produtos.map((produto) => (
+                <option key={produto.id} value={produto.nome}>
+                  {produto.nome}
+                </option>
+              ))}
             </select>
           </Field>
+
+          {hasNoProdutos && (
+            <p className="text-sm text-muted">
+              Nenhum produto cadastrado. Cadastre um na tela Produtos.
+            </p>
+          )}
 
           {renderNumberField('quantidade', 'Quantidade', true)}
 

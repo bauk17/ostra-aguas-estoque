@@ -5,6 +5,7 @@ import DashboardPage from "./app/dashboard/DashboardPage";
 import CargasPage from "./app/cargas/CargasPage";
 import ClientesPage from "./app/clientes/ClientesPage";
 import PedidosPage from "./app/pedidos/PedidosPage";
+import ProdutosPage from "./app/produtos/ProdutosPage";
 import MovimentacoesPage from "./app/movimentacoes/MovimentacoesPage";
 import BackupPage from "./app/backups/BackupPage";
 import { useEffect } from "react";
@@ -33,6 +34,7 @@ function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/cargas" element={<CargasPage />} />
 
+            <Route path="/produtos" element={<ProdutosPage />} />
             <Route path="/clientes" element={<ClientesPage />} />
             <Route path="/pedidos" element={<PedidosPage />} />
             <Route path="/movimentacoes" element={<MovimentacoesPage />} />

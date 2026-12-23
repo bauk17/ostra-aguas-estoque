@@ -3,6 +3,9 @@ import { atualizarPedido } from '../repository';
 import { listarClientes } from '../../clientes/repository';
 import { listarCargas } from '../../estoque/repository';
 import type { Carga } from '../../estoque/types';
+import { listarProdutos } from '../../produtos/repository';
+import type { Produto } from '../../produtos/types';
+import { parseInteger } from '../../../utilities/parseInteger';
 import { Modal } from '../../../components/ui/Modal';
 import { PedidoForm, type PedidoClientOption } from './PedidoForm';
 
@@ -35,6 +38,7 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
   const [loadingCargas, setLoadingCargas] = useState(false);
   
   const [clientes, setClientes] = useState<PedidoClientOption[]>([]);
+  const [produtos, setProdutos] = useState<Produto[]>([]);
   const [cargas, setCargas] = useState<Carga[]>([]);
   const [searchCliente, setSearchCliente] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -59,12 +63,14 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
         setLoadingClientes(true);
         setLoadingCargas(true);
         try {
-          const [dadosClientes, dadosCargas] = await Promise.all([
+          const [dadosClientes, dadosCargas, dadosProdutos] = await Promise.all([
             listarClientes(),
             listarCargas(),
+            listarProdutos(),
           ]);
           setClientes(dadosClientes);
           setCargas(dadosCargas);
+          setProdutos(dadosProdutos);
           
           if (pedido) {
             const clienteEncontrado = dadosClientes.find((c: PedidoClientOption) => c.id === pedido.cliente_id);
@@ -118,7 +124,7 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
 
   // --- RECALCULO DO VALOR TOTAL ---
   useEffect(() => {
-    const qtd = parseFloat(formData.quantidade) || 0;
+    const qtd = parseInteger(formData.quantidade) ?? 0;
     const preco = parseFloat(formData.preco_unitario.replace(',', '.')) || 0;
     setValorTotal(qtd * preco);
   }, [formData.quantidade, formData.preco_unitario]);
@@ -164,10 +170,7 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
   const handleClientSearch = (text: string) => {
     setSearchCliente(text);
     setIsDropdownOpen(true);
-
-    if (text === '') {
-      setFormData((prev) => ({ ...prev, cliente_id: '' }));
-    }
+    setFormData((prev) => ({ ...prev, cliente_id: '' }));
   };
 
   const handleClientSelect = (cliente: PedidoClientOption) => {
@@ -188,11 +191,11 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
       return;
     }
 
-    const qtdFinal = parseFloat(formData.quantidade);
+    const qtdFinal = parseInteger(formData.quantidade);
     const precoFinal = parseFloat(formData.preco_unitario.replace(',', '.'));
 
-    if (isNaN(qtdFinal) || qtdFinal <= 0) {
-      alert("Por favor, insira uma quantidade válida.");
+    if (qtdFinal === null || qtdFinal === 0) {
+      alert("Informe a quantidade em número inteiro, sem ponto nem vírgula.");
       return;
     }
     if (isNaN(precoFinal) || precoFinal < 0) {
@@ -235,6 +238,7 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
         statusOptions={STATUS_OPTIONS}
         submitLabel="Salvar Alterações"
         isSaving={loading}
+        produtos={produtos}
         cargas={cargas}
         isLoadingCargas={loadingCargas}
         clients={clientesFiltrados}
