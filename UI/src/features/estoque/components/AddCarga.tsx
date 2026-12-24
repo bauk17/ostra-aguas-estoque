@@ -66,7 +66,12 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
 
   const hasNoProdutos = !isLoadingProdutos && produtos.length === 0;
 
-  const renderNumberField = (name: NumericField, label: string, required = false) => (
+  const renderNumberField = (
+    name: NumericField,
+    label: string,
+    placeholder: string,
+    required = false,
+  ) => (
     <Field label={label}>
       <input
         name={name}
@@ -75,6 +80,7 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
         required={required}
         value={formData[name]}
         onChange={handleInputChange}
+        placeholder={placeholder}
         className="form-control"
       />
     </Field>
@@ -200,13 +206,13 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
             </p>
           )}
 
-          {renderNumberField('quantidade', 'Quantidade', true)}
+          {renderNumberField('quantidade', 'Quantidade', 'Ex: 100', true)}
 
           <div className="grid grid-cols-2 gap-5">
-            {renderNumberField('custo_unitario', 'Preço Custo (R$)', true)}
-            {renderNumberField('preco_venda', 'Preço Venda (R$)', true)}
-            {renderNumberField('quebras', 'Quebras (un.)')}
-            {renderNumberField('valor_quebras', 'Custo por quebra (R$)')}
+            {renderNumberField('custo_unitario', 'Preço Custo (R$)', 'Ex: 8,50', true)}
+            {renderNumberField('preco_venda', 'Preço Venda (R$)', 'Ex: 15,00', true)}
+            {renderNumberField('quebras', 'Quebras (un.)', 'Ex: 2')}
+            {renderNumberField('valor_quebras', 'Custo por quebra (R$)', 'Ex: 8,50')}
           </div>
         </ModalBody>
 
