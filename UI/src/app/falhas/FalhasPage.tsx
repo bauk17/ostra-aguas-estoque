@@ -19,6 +19,7 @@ const ENTITY_LABELS: Record<string, string> = {
   cargas: 'carga',
   pedidos: 'pedido',
   movimentacoes: 'movimentação',
+  produtos: 'produto',
 };
 
 function describeOperation({ operation, entity }: SyncFailure): string {

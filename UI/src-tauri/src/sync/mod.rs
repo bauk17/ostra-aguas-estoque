@@ -4,6 +4,7 @@ pub mod initial_pull;
 pub mod cliente_sync;
 pub mod carga_sync;
 pub mod pedido_sync;
+pub mod produto_sync;
 pub mod movimentacao_sync;
 pub mod session;
 pub mod sync_queue;

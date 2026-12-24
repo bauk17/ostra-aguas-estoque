@@ -1,8 +1,10 @@
 use rusqlite::Connection;
+use serde_json::json;
 
 use crate::{
     models::produto::Produto,
     repositories::produto_repository::ProdutoRepository,
+    sync::sync_queue,
 };
 
 pub struct ProdutoService;
@@ -19,23 +21,38 @@ impl ProdutoService {
             ..produto.clone()
         };
 
-        ProdutoRepository::criar(conn, &produto_validado).map_err(|e| e.to_string())
+        let payload = serde_json::to_value(&produto_validado).map_err(|e| e.to_string())?;
+        let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+
+        ProdutoRepository::criar(&tx, &produto_validado).map_err(|e| e.to_string())?;
+        sync_queue::adicionar(&tx, "produtos", &produto.id, "INSERT", Some(&payload))?;
+
+        tx.commit().map_err(|e| e.to_string())
     }
 
     pub fn atualizar(conn: &Connection, produto: &Produto) -> Result<(), String> {
         let nome = validar_nome(conn, &produto.id, &produto.nome)?;
-        let linhas_alteradas = ProdutoRepository::renomear(conn, &produto.id, &nome)
+        let payload = json!({ "id": produto.id, "nome": nome });
+        let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+        let linhas_alteradas = ProdutoRepository::renomear(&tx, &produto.id, &nome)
             .map_err(|e| e.to_string())?;
 
         if linhas_alteradas == 0 {
             return Err("Produto não encontrado.".to_string());
         }
 
-        Ok(())
+        sync_queue::adicionar(&tx, "produtos", &produto.id, "UPDATE", Some(&payload))?;
+
+        tx.commit().map_err(|e| e.to_string())
     }
 
     pub fn excluir(conn: &Connection, id: &str) -> Result<(), String> {
-        ProdutoRepository::excluir(conn, id).map_err(|e| e.to_string())
+        let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+
+        ProdutoRepository::excluir(&tx, id).map_err(|e| e.to_string())?;
+        sync_queue::adicionar(&tx, "produtos", id, "DELETE", None)?;
+
+        tx.commit().map_err(|e| e.to_string())
     }
 }
 
@@ -62,7 +79,9 @@ fn validar_nome(conn: &Connection, id: &str, nome: &str) -> Result<String, Strin
 #[cfg(test)]
 mod tests {
     use super::ProdutoService;
-    use crate::{database::migrations::run_migrations, models::produto::Produto};
+    use crate::{
+        database::migrations::run_migrations, models::produto::Produto, sync::sync_queue,
+    };
     use rusqlite::Connection;
 
     fn abrir_banco() -> Connection {
@@ -149,6 +168,56 @@ mod tests {
         conn.execute("DELETE FROM produtos", []).unwrap();
         run_migrations(&conn).unwrap();
         assert!(nomes(&conn).is_empty());
+    }
+
+    #[test]
+    fn deve_enfileirar_as_alteracoes_de_produtos() {
+        let conn = abrir_banco();
+        ProdutoService::criar(&conn, &novo_produto("a", " Água 10L ")).unwrap();
+        ProdutoService::atualizar(&conn, &novo_produto("a", "Água 12L")).unwrap();
+        ProdutoService::excluir(&conn, "a").unwrap();
+        assert!(ProdutoService::criar(&conn, &novo_produto("b", " ")).is_err());
+
+        let fila = sync_queue::listar(&conn).unwrap();
+        let operacoes: Vec<&str> = fila.iter().map(|item| item.operation.as_str()).collect();
+
+        assert_eq!(operacoes, ["INSERT", "UPDATE", "DELETE"]);
+        assert!(fila.iter().all(|item| item.entity == "produtos" && item.entity_id == "a"));
+        assert!(fila[0].payload.as_ref().unwrap().contains("\"Água 10L\""));
+        assert!(fila[1].payload.as_ref().unwrap().contains("\"Água 12L\""));
+    }
+
+    #[test]
+    fn deve_enviar_uma_unica_vez_os_produtos_da_versao_anterior() {
+        let conn = abrir_banco();
+        assert!(sync_queue::listar(&conn).unwrap().is_empty());
+
+        conn.execute_batch(
+            "
+            DROP TABLE produtos;
+            CREATE TABLE produtos (
+                id TEXT PRIMARY KEY, nome TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL
+            );
+            INSERT INTO produtos VALUES
+                ('a', 'Galão \"20L\"', '2026-01-01T00:00:00Z'),
+                ('b', 'Água', '2026-01-02T00:00:00Z');
+            PRAGMA user_version = 0;
+            ",
+        )
+        .unwrap();
+
+        run_migrations(&conn).unwrap();
+        run_migrations(&conn).unwrap();
+
+        let fila = sync_queue::listar(&conn).unwrap();
+        let payload: serde_json::Value =
+            serde_json::from_str(fila[0].payload.as_ref().unwrap()).unwrap();
+
+        assert_eq!(fila.len(), 2);
+        assert_eq!(payload["id"], "a");
+        assert_eq!(payload["nome"], "Galão \"20L\"");
+        assert_eq!(payload["created_at"], "2026-01-01T00:00:00Z");
+        assert_eq!(nomes(&conn), vec!["Água", "Galão \"20L\""]);
     }
 
     #[test]

@@ -14,6 +14,7 @@ pub const SUPABASE_URL: &str = env!("SUPABASE_URL");
 pub const SUPABASE_KEY: &str = env!("SUPABASE_KEY");
 const ERRO_DE_CONEXAO: &str = "[SUPABASE] Erro HTTP:";
 const FOREIGN_KEY_VIOLATION: &str = "23503";
+const UNIQUE_VIOLATION: &str = "23505";
 const REGISTRO_NAO_ENCONTRADO: &str =
     "O registro não foi encontrado no Supabase. Ele pode ter sido excluído em outro aparelho.";
 
@@ -26,9 +27,18 @@ pub fn is_connection_error(error: &str) -> bool {
     error.starts_with(ERRO_DE_CONEXAO)
 }
 
+pub fn is_unique_violation(error: &str) -> bool {
+    error
+        .split_once(": ")
+        .is_some_and(|(_, body)| has_error_code(body, UNIQUE_VIOLATION))
+}
+
+fn has_error_code(body: &str, code: &str) -> bool {
+    serde_json::from_str::<Value>(body).is_ok_and(|erro| erro["code"] == code)
+}
+
 fn possui_registros_vinculados(body: &str) -> bool {
-    serde_json::from_str::<Value>(body)
-        .is_ok_and(|erro| erro["code"] == FOREIGN_KEY_VIOLATION)
+    has_error_code(body, FOREIGN_KEY_VIOLATION)
 }
 
 pub struct SupabaseClient {
@@ -361,7 +371,7 @@ impl SupabaseClient {
 
 #[cfg(test)]
 mod tests {
-    use super::possui_registros_vinculados;
+    use super::{is_unique_violation, possui_registros_vinculados};
 
     #[test]
     fn deve_reconhecer_apenas_violacao_de_chave_estrangeira() {
@@ -370,5 +380,16 @@ mod tests {
         ));
         assert!(!possui_registros_vinculados(r#"{"code":"23505"}"#));
         assert!(!possui_registros_vinculados("erro 23503"));
+    }
+
+    #[test]
+    fn deve_reconhecer_nome_repetido() {
+        assert!(is_unique_violation(
+            r#"[SUPABASE] API retornou 409 Conflict: {"code":"23505","message":"duplicate key: x"}"#
+        ));
+        assert!(!is_unique_violation(
+            r#"[SUPABASE] API retornou 409 Conflict: {"code":"23503"}"#
+        ));
+        assert!(!is_unique_violation("[SUPABASE] Erro HTTP: 23505"));
     }
 }

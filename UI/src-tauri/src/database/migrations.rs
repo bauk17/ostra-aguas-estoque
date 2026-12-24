@@ -1,5 +1,7 @@
 use rusqlite::Connection;
 
+const SYNCED_PRODUTOS_VERSION: i64 = 1;
+
 fn add_column_if_not_exists(
     conn: &Connection,
     table: &str,
@@ -30,13 +32,7 @@ fn add_column_if_not_exists(
 }
 
 fn create_produtos_table(conn: &Connection) -> rusqlite::Result<()> {
-    let table_exists: bool = conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'produtos')",
-        [],
-        |row| row.get(0),
-    )?;
-
-    if table_exists {
+    if produtos_table_exists(conn)? {
         return Ok(());
     }
 
@@ -46,7 +42,7 @@ fn create_produtos_table(conn: &Connection) -> rusqlite::Result<()> {
         "
         CREATE TABLE produtos (
             id TEXT PRIMARY KEY,
-            nome TEXT NOT NULL UNIQUE,
+            nome TEXT NOT NULL,
             created_at TEXT NOT NULL
         );
 
@@ -62,6 +58,57 @@ fn create_produtos_table(conn: &Connection) -> rusqlite::Result<()> {
         ",
     )?;
 
+    tx.commit()
+}
+
+fn produtos_table_exists(conn: &Connection) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'produtos')",
+        [],
+        |row| row.get(0),
+    )
+}
+
+fn prepare_produtos_for_sync(conn: &Connection) -> rusqlite::Result<()> {
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+
+    if version >= SYNCED_PRODUTOS_VERSION {
+        return Ok(());
+    }
+
+    let tx = conn.unchecked_transaction()?;
+
+    if produtos_table_exists(&tx)? {
+        tx.execute_batch(
+            "
+            CREATE TABLE produtos_sincronizados (
+                id TEXT PRIMARY KEY,
+                nome TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            INSERT INTO produtos_sincronizados (id, nome, created_at)
+            SELECT id, nome, created_at
+            FROM produtos
+            ORDER BY rowid;
+
+            DROP TABLE produtos;
+            ALTER TABLE produtos_sincronizados RENAME TO produtos;
+
+            INSERT INTO sync_queue (entity, entity_id, operation, payload, created_at)
+            SELECT
+                'produtos',
+                id,
+                'INSERT',
+                json_object('id', id, 'nome', nome, 'created_at', created_at),
+                strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+            FROM produtos
+            ORDER BY rowid;
+            ",
+        )?;
+    }
+
+    tx.pragma_update(None, "user_version", SYNCED_PRODUTOS_VERSION)?;
     tx.commit()
 }
 
@@ -156,6 +203,7 @@ pub fn run_migrations(conn: &Connection) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
 
+    prepare_produtos_for_sync(conn).map_err(|e| e.to_string())?;
     create_produtos_table(conn).map_err(|e| e.to_string())?;
 
     Ok(())

@@ -30,7 +30,7 @@ struct QueueState {
   pending_count: i64,
 }
 
-static SYNCED_TABLES: [SyncedTable; 4] = [
+static SYNCED_TABLES: [SyncedTable; 5] = [
   SyncedTable {
     name: "clientes",
     ui_event: "cliente-sync",
@@ -88,6 +88,11 @@ static SYNCED_TABLES: [SyncedTable; 4] = [
       "referencia_id",
       "created_at",
     ],
+  },
+  SyncedTable {
+    name: "produtos",
+    ui_event: "produto-sync",
+    columns: &["id", "nome", "created_at"],
   },
 ];
 

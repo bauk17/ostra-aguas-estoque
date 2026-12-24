@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { Edit3, Plus, Tag, Trash2 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -35,6 +36,12 @@ export default function ProdutosPage() {
 
   useEffect(() => {
     void loadProdutos();
+
+    const listener = listen('produto-sync', () => void loadProdutos());
+
+    return () => {
+      void listener.then((unlisten) => unlisten());
+    };
   }, [loadProdutos]);
 
   const normalizedSearch = search.trim().toLowerCase();

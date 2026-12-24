@@ -4,19 +4,22 @@ use tauri::{Emitter, Manager, State};
 use crate::database::connection::DbState;
 use crate::sync::discard;
 use crate::sync::initial_pull;
+use crate::sync::produto_sync;
 use crate::sync::session;
-use crate::sync::supabase::{is_connection_error, ResultadoExclusao, SupabaseClient};
-use crate::sync::sync_queue;
+use crate::sync::supabase::{
+    is_connection_error, is_unique_violation, ResultadoExclusao, SupabaseClient,
+};
+use crate::sync::sync_queue::{self, SyncQueueItem};
 
-pub struct ExclusaoRecusada {
+pub struct OperacaoRecusada {
     pub tabela: String,
-    pub registro: Value,
+    pub mensagem: Option<String>,
 }
 
 pub async fn processar_proxima_operacao(
     db: State<'_, DbState>,
     access_token: &str,
-) -> Result<Option<ExclusaoRecusada>, String> {
+) -> Result<Option<OperacaoRecusada>, String> {
     let item = {
         let conn = db.conn.lock().unwrap();
 
@@ -156,6 +159,10 @@ pub async fn processar_proxima_operacao(
                 return Err(error);
             }
 
+            if item.entity == produto_sync::TABLE_NAME && is_unique_violation(&error) {
+                return resolver_nome_repetido(&db, &supabase, &item).await.map(Some);
+            }
+
             let conn = db.conn.lock().unwrap();
 
             sync_queue::registrar_falha(
@@ -193,29 +200,67 @@ pub async fn processar_proxima_operacao(
         item.id
     );
 
-    Ok(registro_recusado.map(|registro| ExclusaoRecusada {
+    Ok(registro_recusado.map(|registro| OperacaoRecusada {
+        mensagem: Some(mensagem_de_exclusao_recusada(&item.entity, &registro)),
         tabela: item.entity,
-        registro,
     }))
 }
 
-fn avisar_exclusao_recusada(
+async fn resolver_nome_repetido(
+    db: &State<'_, DbState>,
+    supabase: &SupabaseClient,
+    item: &SyncQueueItem,
+) -> Result<OperacaoRecusada, String> {
+    let registro = supabase.buscar_por_id(&item.entity, &item.entity_id).await?;
+    let nome_mantido = registro
+        .as_ref()
+        .and_then(|registro| registro["nome"].as_str())
+        .map(String::from);
+
+    {
+        let mut conn = db.conn.lock().unwrap();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+
+        produto_sync::resolve_name_conflict(&tx, item.id, &item.entity_id, registro)?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
+
+    println!("[SYNC] Operação {} ignorada: já existe um produto com esse nome.", item.id);
+
+    let mensagem = nome_mantido
+        .filter(|_| item.operation == "UPDATE")
+        .map(|nome| {
+            format!("Outro produto já usa esse nome. O nome \"{nome}\" foi mantido.")
+        });
+
+    Ok(OperacaoRecusada {
+        tabela: item.entity.clone(),
+        mensagem,
+    })
+}
+
+fn mensagem_de_exclusao_recusada(tabela: &str, registro: &Value) -> String {
+    if tabela == "clientes" {
+        return format!(
+            "{} possui pedidos cadastrados e não pode ser excluído. O cliente foi restaurado.",
+            registro["nome"].as_str().unwrap_or("O cliente")
+        );
+    }
+
+    "A carga possui pedidos vinculados e não pode ser excluída. Ela foi restaurada.".to_string()
+}
+
+fn avisar_operacao_recusada(
     app: &tauri::AppHandle,
-    recusada: &ExclusaoRecusada,
+    recusada: &OperacaoRecusada,
 ) {
     initial_pull::notify_table_changed(app, &recusada.tabela);
 
-    let mensagem = if recusada.tabela == "clientes" {
-        format!(
-            "{} possui pedidos cadastrados e não pode ser excluído. O cliente foi restaurado.",
-            recusada.registro["nome"].as_str().unwrap_or("O cliente")
-        )
-    } else {
-        "A carga possui pedidos vinculados e não pode ser excluída. Ela foi restaurada."
-            .to_string()
+    let Some(mensagem) = &recusada.mensagem else {
+        return;
     };
 
-    if let Err(error) = app.emit("exclusao-recusada", json!({ "mensagem": mensagem })) {
+    if let Err(error) = app.emit("operacao-recusada", json!({ "mensagem": mensagem })) {
         eprintln!("[SYNC] Não foi possível avisar a UI: {}", error);
     }
 }
@@ -235,7 +280,7 @@ async fn processar_fila_com_sessao(app: &tauri::AppHandle) -> Result<(), String>
     let recusada = resultado?;
 
     if let Some(recusada) = recusada {
-        avisar_exclusao_recusada(app, &recusada);
+        avisar_operacao_recusada(app, &recusada);
     }
 
     Ok(())

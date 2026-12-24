@@ -18,7 +18,7 @@ function App() {
   const { session, loadError, reloadSession } = useSession();
 
   useEffect(() => {
-    const listener = listen<{ mensagem: string }>("exclusao-recusada", ({ payload }) => {
+    const listener = listen<{ mensagem: string }>("operacao-recusada", ({ payload }) => {
       alert(payload.mensagem);
     });
 

@@ -16,6 +16,8 @@ use crate::sync::carga_sync;
 
 use crate::sync::pedido_sync;
 
+use crate::sync::produto_sync;
+
 use crate::sync::movimentacao_sync;
 
 use crate::sync::initial_pull;
@@ -25,11 +27,12 @@ use crate::sync::session;
 
 const HEARTBEAT_INTERVAL: u64 = 20;
 
-const TABLES: [&str; 4] = [
+const TABLES: [&str; 5] = [
     "clientes",
     "cargas",
     "pedidos",
     "movimentacoes",
+    produto_sync::TABLE_NAME,
 ];
 
 pub fn start_listener(app: AppHandle) {
@@ -544,6 +547,13 @@ fn processar_postgres_change(app: &AppHandle, mensagem: &Value) {
     }
 
 
+    if table == produto_sync::TABLE_NAME {
+        let registro = if event == "DELETE" { &old_record } else { &record };
+
+        process_product_event(app, event, registro);
+    }
+
+
     if table == "clientes" {
         let registro = match event {
 
@@ -685,6 +695,21 @@ fn processar_postgres_change(app: &AppHandle, mensagem: &Value) {
             );
         }
     }
+}
+
+fn process_product_event(app: &AppHandle, event: &str, record: &Value) {
+    let db = app.state::<DbState>();
+    let result = {
+        let conn = db.conn.lock().unwrap();
+        produto_sync::apply_event(&conn, event, record)
+    };
+
+    if let Err(error) = result {
+        eprintln!("[SYNC] Erro ao processar evento para produtos: {}", error);
+        return;
+    }
+
+    initial_pull::notify_table_changed(app, produto_sync::TABLE_NAME);
 }
 
 
