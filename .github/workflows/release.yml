@@ -66,3 +66,37 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
+
+  use-direct-download-links:
+    needs: publish-tauri
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Replace API links in latest.json
+        run: |
+          version=$(jq -er .version UI/src-tauri/tauri.conf.json)
+          tag="app-v$version"
+
+          gh api "repos/$GH_REPO/releases/tags/$tag" > release.json
+          gh release download "$tag" --pattern latest.json --output original.json
+
+          jq --slurpfile release release.json '
+            ($release[0].assets | map({key: .url, value: .browser_download_url}) | from_entries) as $links
+            | .platforms |= map_values(.url = ($links[.url] // .url))
+          ' original.json > latest.json
+
+          jq -e --arg prefix "https://github.com/$GH_REPO/releases/download/$tag/" '
+            (.platforms | length > 0) and all(.platforms[]; .url | startswith($prefix))
+          ' latest.json
+
+          gh release upload "$tag" latest.json --clobber
