@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   ChartColumn,
+  CloudOff,
   DatabaseBackup,
   LayoutDashboard,
   Moon,
@@ -11,6 +12,7 @@ import {
   Tag,
   Users,
 } from 'lucide-react';
+import { useSyncFailures } from '../../hooks/useSyncFailures';
 import { useTheme } from '../../hooks/useTheme';
 import { BottleIcon } from '../ui/BottleIcon';
 import { SignOutButton } from './SignOutButton';
@@ -23,6 +25,7 @@ interface SidebarProps {
 
 export const Sidebar = ({ userEmail, onSignedOut }: SidebarProps) => {
   const { isDark, toggleTheme } = useTheme();
+  const { failures } = useSyncFailures();
 
   return (
     <aside className="fixed left-0 top-0 z-50 flex h-full w-52 flex-col overflow-y-auto border-r border-line bg-canvas px-3 pb-4 pt-6">
@@ -42,6 +45,13 @@ export const Sidebar = ({ userEmail, onSignedOut }: SidebarProps) => {
         <NavItem to="/pedidos" icon={<ShoppingCart size={20} />} label="Pedidos" />
         <NavItem to="/movimentacoes" icon={<ChartColumn size={20} />} label="Relatório" />
         <NavItem to="/backups" icon={<DatabaseBackup size={20} />} label="Backups" />
+        {failures.length > 0 && (
+          <NavItem
+            to="/falhas"
+            icon={<CloudOff size={20} className="text-danger" />}
+            label={`Falhas (${failures.length})`}
+          />
+        )}
       </nav>
 
       <div className="mt-4 space-y-2">
@@ -73,7 +83,7 @@ const NavItem = ({ to, icon, label }: NavItemProps) => (
   <NavLink
     to={to}
     className={({ isActive }) =>
-      `flex h-11 items-center gap-3 rounded-[10px] px-3 transition-colors ${
+      `flex h-10 items-center gap-3 rounded-[10px] px-3 transition-colors ${
         isActive ? 'bg-tint font-semibold text-accent' : 'hover:bg-tint'
       }`
     }

@@ -7,6 +7,7 @@ import ClientesPage from "./app/clientes/ClientesPage";
 import PedidosPage from "./app/pedidos/PedidosPage";
 import ProdutosPage from "./app/produtos/ProdutosPage";
 import MovimentacoesPage from "./app/movimentacoes/MovimentacoesPage";
+import FalhasPage from "./app/falhas/FalhasPage";
 import BackupPage from "./app/backups/BackupPage";
 import LoginPage from "./app/login/LoginPage";
 import { useSession } from "./hooks/useSession";
@@ -59,6 +60,7 @@ function App() {
             <Route path="/movimentacoes" element={<MovimentacoesPage />} />
             <Route path="*" element={<Navigate to="/dashboard" />} />
 
+            <Route path="/falhas" element={<FalhasPage />} />
             <Route path="/backups" element={<BackupPage />} />
           </Routes>
         </main>

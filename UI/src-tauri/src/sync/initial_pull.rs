@@ -189,11 +189,24 @@ fn remote_ids(snapshot: &TableSnapshot) -> String {
   json!(ids).to_string()
 }
 
-pub fn restore_row(conn: &Connection, table_name: &str, row: Value) -> Result<(), String> {
-  let table = SYNCED_TABLES
+fn find_table(table_name: &str) -> Result<&'static SyncedTable, String> {
+  SYNCED_TABLES
     .iter()
     .find(|table| table.name == table_name)
-    .ok_or_else(|| format!("[SYNC] Tabela não sincronizada: {}", table_name))?;
+    .ok_or_else(|| format!("[SYNC] Tabela não sincronizada: {}", table_name))
+}
+
+pub fn delete_row(conn: &Connection, table_name: &str, id: &str) -> Result<(), String> {
+  let table = find_table(table_name)?;
+  let sql = format!("DELETE FROM {} WHERE id = ?", table.name);
+
+  conn.execute(&sql, [id]).map_err(|e| e.to_string())?;
+
+  Ok(())
+}
+
+pub fn restore_row(conn: &Connection, table_name: &str, row: Value) -> Result<(), String> {
+  let table = find_table(table_name)?;
 
   upsert_rows(
     conn,

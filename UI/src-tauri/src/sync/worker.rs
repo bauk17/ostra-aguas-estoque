@@ -2,9 +2,10 @@ use serde_json::{json, Value};
 use tauri::{Emitter, Manager, State};
 
 use crate::database::connection::DbState;
+use crate::sync::discard;
 use crate::sync::initial_pull;
 use crate::sync::session;
-use crate::sync::supabase::{ResultadoExclusao, SupabaseClient};
+use crate::sync::supabase::{is_connection_error, ResultadoExclusao, SupabaseClient};
 use crate::sync::sync_queue;
 
 pub struct ExclusaoRecusada {
@@ -151,6 +152,10 @@ pub async fn processar_proxima_operacao(
     let registro_recusado = match resultado {
         Ok(registro) => registro,
         Err(error) => {
+            if is_connection_error(&error) {
+                return Err(error);
+            }
+
             let conn = db.conn.lock().unwrap();
 
             sync_queue::registrar_falha(
@@ -221,7 +226,13 @@ async fn processar_fila_com_sessao(app: &tauri::AppHandle) -> Result<(), String>
     };
 
     let db = app.state::<DbState>();
-    let recusada = processar_proxima_operacao(db, &access_token).await?;
+    let resultado = processar_proxima_operacao(db, &access_token).await;
+
+    if resultado.is_err() {
+        discard::notify_failures_changed(app);
+    }
+
+    let recusada = resultado?;
 
     if let Some(recusada) = recusada {
         avisar_exclusao_recusada(app, &recusada);

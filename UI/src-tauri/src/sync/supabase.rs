@@ -12,11 +12,18 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 pub const SYNC_ENABLED: bool = matches!(env!("SYNC_ENABLED").as_bytes(), b"true");
 pub const SUPABASE_URL: &str = env!("SUPABASE_URL");
 pub const SUPABASE_KEY: &str = env!("SUPABASE_KEY");
+const ERRO_DE_CONEXAO: &str = "[SUPABASE] Erro HTTP:";
 const FOREIGN_KEY_VIOLATION: &str = "23503";
+const REGISTRO_NAO_ENCONTRADO: &str =
+    "O registro não foi encontrado no Supabase. Ele pode ter sido excluído em outro aparelho.";
 
 pub enum ResultadoExclusao {
     Excluido,
     RecusadoPorPedidos(Value),
+}
+
+pub fn is_connection_error(error: &str) -> bool {
+    error.starts_with(ERRO_DE_CONEXAO)
 }
 
 fn possui_registros_vinculados(body: &str) -> bool {
@@ -87,7 +94,7 @@ impl SupabaseClient {
             let response = request
                 .send()
                 .await
-                .map_err(|e| format!("[SUPABASE] Erro HTTP: {}", e))?;
+                .map_err(|e| format!("{} {}", ERRO_DE_CONEXAO, e))?;
             let status = response.status();
 
             if !status.is_success() {
@@ -109,7 +116,32 @@ impl SupabaseClient {
         }
     }
 
-    async fn buscar_por_id(
+    pub async fn possui_registros(&self, tabela: &str) -> Result<bool, String> {
+        let url = format!(
+            "{}/rest/v1/{}",
+            self.base_url.trim_end_matches('/'),
+            tabela
+        );
+
+        let response = self
+            .client
+            .get(&url)
+            .header("apikey", &self.api_key)
+            .query(&[("select", "id"), ("limit", "1")])
+            .send()
+            .await
+            .and_then(|response| response.error_for_status())
+            .map_err(|e| format!("{} {}", ERRO_DE_CONEXAO, e))?;
+
+        let registros: Vec<Value> = response
+            .json()
+            .await
+            .map_err(|e| format!("[SUPABASE] Resposta inválida em {}: {}", tabela, e))?;
+
+        Ok(!registros.is_empty())
+    }
+
+    pub async fn buscar_por_id(
         &self,
         tabela: &str,
         id: &str,
@@ -128,7 +160,7 @@ impl SupabaseClient {
             .query(&[("select", "*"), ("id", filtro.as_str())])
             .send()
             .await
-            .map_err(|e| format!("[SUPABASE] Erro HTTP: {}", e))?;
+            .map_err(|e| format!("{} {}", ERRO_DE_CONEXAO, e))?;
         let status = response.status();
 
         if !status.is_success() {
@@ -167,7 +199,7 @@ impl SupabaseClient {
             .send()
             .await
             .map_err(|e| {
-                format!("[SUPABASE] Erro HTTP: {}", e)
+                format!("{} {}", ERRO_DE_CONEXAO, e)
             })?;
 
         let status = response.status();
@@ -198,7 +230,7 @@ impl SupabaseClient {
         ocorrido_em: &str,
     ) -> Result<(), String> {
         let url = format!(
-            "{}/rest/v1/{}?id=eq.{}",
+            "{}/rest/v1/{}?id=eq.{}&select=id",
             self.base_url.trim_end_matches('/'),
             tabela,
             id
@@ -210,11 +242,12 @@ impl SupabaseClient {
             .header("apikey", &self.api_key)
             .header("Content-Type", "application/json")
             .header("x-operation-at", ocorrido_em)
+            .header("Prefer", "return=representation")
             .json(payload)
             .send()
             .await
             .map_err(|e| {
-                format!("[SUPABASE] Erro HTTP: {}", e)
+                format!("{} {}", ERRO_DE_CONEXAO, e)
             })?;
 
         let status = response.status();
@@ -232,6 +265,15 @@ impl SupabaseClient {
                 status,
                 body
             ));
+        }
+
+        let registros: Vec<Value> = response
+            .json()
+            .await
+            .map_err(|e| format!("[SUPABASE] Resposta inválida no UPDATE: {}", e))?;
+
+        if registros.is_empty() {
+            return Err(REGISTRO_NAO_ENCONTRADO.to_string());
         }
 
         Ok(())
@@ -261,7 +303,7 @@ impl SupabaseClient {
             .send()
             .await
             .map_err(|e| {
-                format!("[SUPABASE] Erro HTTP: {}", e)
+                format!("{} {}", ERRO_DE_CONEXAO, e)
             })?;
 
         let status = response.status();

@@ -106,6 +106,8 @@ pub fn run() {
             // SYNC
             listar_sync_queue,
             reabrir_sync_queue,
+            listar_falhas_sync,
+            descartar_sync_queue,
           
         ])
         .run(tauri::generate_context!())
