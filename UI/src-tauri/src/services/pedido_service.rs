@@ -300,13 +300,11 @@ impl PedidoService {
             movimentar_carga(&tx, carga_id, -quantidade_entregue(&pedido))?;
         }
 
-        // Exclui o pedido do SQLite
         tx.execute(
             "DELETE FROM pedidos WHERE id = ?",
             [id],
         )?;
 
-        // Adiciona a operação de DELETE na fila
         crate::sync::sync_queue::adicionar(
             &tx,
             "pedidos",

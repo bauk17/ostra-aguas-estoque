@@ -60,11 +60,9 @@ pub fn restaurar_backup(
     println!("Iniciando restauração:");
     println!("Backup: {:?}", backup);
 
-    // Abre o backup como uma conexão SQLite independente.
     let origem = Connection::open(backup)
         .map_err(|e| format!("Erro ao abrir backup: {}", e))?;
 
-    // Mantém a conexão principal do aplicativo aberta.
     let mut destino = db
         .conn
         .lock()

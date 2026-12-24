@@ -73,8 +73,6 @@ export default function DashboardPage() {
     }
   }, [location.pathname, buscarDadosDashboard]);
 
-  // --- LÓGICA DE LIMITAÇÃO ---
-  // Pega apenas os 5 primeiros pedidos retornados do repositório
   const pedidosRecentes = pedidos.slice(0, 5);
 
   return (

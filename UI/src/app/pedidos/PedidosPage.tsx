@@ -37,8 +37,6 @@ import { listarPedidos, atualizarStatusPedido, deletarPedido } from "../../featu
 
 
 
-// --- Tipagens ---
-
 interface Pedido {
 
   id: string;
@@ -81,15 +79,11 @@ const PedidosPage: React.FC = () => {
 
 
 
-  // --- ESTADOS PARA EDIÇÃO ---
-
   const [pedidoParaEditar, setPedidoParaEditar] = useState<Pedido | null>(null);
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
 
-
-  // --- NOVOS ESTADOS PARA FILTRO DE DATA ---
 
   const [dataInicio, setDataInicio] = useState('');
 
@@ -98,8 +92,6 @@ const PedidosPage: React.FC = () => {
   const [mostrarPainelData, setMostrarPainelData] = useState(false);
 
 
-
-  // --- PAGINAÇÃO ---
 
   const [paginaAtual, setPaginaAtual] = useState(1);
 
@@ -162,8 +154,6 @@ const PedidosPage: React.FC = () => {
 
 
 
-  // Reseta a paginação caso qualquer filtro mude
-
   useEffect(() => {
 
     setPaginaAtual(1);
@@ -172,11 +162,7 @@ const PedidosPage: React.FC = () => {
 
 
 
-  // --- LÓGICA DE FILTRAGEM COMBINADA (Status + Cliente/ID + Período de Datas) ---
-
   const pedidosFiltrados = pedidos.filter(pedido => {
-
-    // 1. Filtro por Status (Abas)
 
     if (activeTab !== 'Todos' && pedido.status !== activeTab) {
 
@@ -185,8 +171,6 @@ const PedidosPage: React.FC = () => {
     }
 
 
-
-    // 2. Filtro por Texto (Cliente ou ID)
 
     const bateTexto =
 
@@ -197,8 +181,6 @@ const PedidosPage: React.FC = () => {
     if (!bateTexto) return false;
 
 
-
-    // 3. Filtro por Período de Data
 
     if (pedido.created_at) {
 
@@ -462,7 +444,7 @@ const alterarStatus = async (
           setPedidoParaEditar(null);
         }}
         onSuccess={() => {
-          carregarPedidos(); // Recarrega a tabela após salvar
+          carregarPedidos();
         }}
 
       />

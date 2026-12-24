@@ -6,8 +6,6 @@ use crate::{
     repositories::cliente_repository::ClienteRepository,
 };
 
-/// Processa uma alteração recebida do Supabase
-/// referente à tabela clientes.
 pub fn processar(
     db: &DbState,
     event: &str,
@@ -27,10 +25,6 @@ pub fn processar(
 }
 
 
-// ============================================================
-// INSERT
-// ============================================================
-
 fn inserir(
     db: &DbState,
     record: &Value,
@@ -38,10 +32,6 @@ fn inserir(
 
     let cliente = converter_cliente(record)?;
 
-    // Evita erro caso o cliente já exista no SQLite.
-    //
-    // Isso é importante porque um evento pode ser recebido
-    // novamente ou o cliente pode já existir localmente.
     let existente = ClienteRepository::buscar_por_id(
         db,
         &cliente.id,
@@ -73,10 +63,6 @@ fn inserir(
 }
 
 
-// ============================================================
-// UPDATE
-// ============================================================
-
 fn atualizar(
     db: &DbState,
     record: &Value,
@@ -95,10 +81,6 @@ fn atualizar(
     Ok(())
 }
 
-
-// ============================================================
-// DELETE
-// ============================================================
 
 fn excluir(
     db: &DbState,
@@ -123,10 +105,6 @@ fn excluir(
     Ok(())
 }
 
-
-// ============================================================
-// CONVERSÃO SUPABASE → MODELO RUST
-// ============================================================
 
 fn converter_cliente(
     record: &Value,

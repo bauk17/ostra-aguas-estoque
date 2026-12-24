@@ -32,7 +32,6 @@ export default function EditClienteModal({
     observacoes: '',
   });
 
-  // Preenche o formulário quando o cliente selecionado muda
   useEffect(() => {
     if (open && cliente) {
       setFormData({

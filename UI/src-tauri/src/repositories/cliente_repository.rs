@@ -9,7 +9,6 @@ pub struct ClienteRepository;
 
 impl ClienteRepository {
 
-    /// Lista todos os clientes
     pub fn listar(db: &DbState) -> Result<Vec<Cliente>> {
 
         let conn = db.conn.lock().unwrap();
@@ -41,7 +40,6 @@ impl ClienteRepository {
         Ok(resultado)
     }
 
-    /// Procura um cliente pelo ID
     pub fn buscar_por_id(
         db: &DbState,
         id: &str,
@@ -74,7 +72,6 @@ impl ClienteRepository {
         Ok(None)
     }
 
-    /// Cria um novo cliente
     pub fn criar(
         db: &DbState,
         cliente: &Cliente,
@@ -84,7 +81,6 @@ impl ClienteRepository {
         Self::criar_na_conexao(&conn, cliente)
     }
 
-    /// Atualiza um cliente
     pub fn atualizar(
         db: &DbState,
         cliente: &Cliente,
@@ -118,7 +114,6 @@ impl ClienteRepository {
         Ok(())
     }
 
-    /// Exclui um cliente
     pub fn excluir(
         db: &DbState,
         id: &str,

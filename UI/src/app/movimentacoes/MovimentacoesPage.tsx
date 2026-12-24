@@ -47,20 +47,14 @@ export default function MovimentacoesPage() {
 
         fetchMovimentacoes();
     }, []);
-  // Estados de dados
   const [movimentacoes, setMovimentacoes] = useState<Movimentacao[]>([
 
   ]);
 
-  // Estados de Controle de UI
- 
-
-  // Estados de Filtros
   const [busca, setBusca] = useState('');
   const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>('todos');
   const [filtroPeriodo, setFiltroPeriodo] = useState<FiltroPeriodo>('todos');
 
-  // Estados de Paginação
   const [paginaAtual, setPaginaAtual] = useState(1);
   const itensPorPagina = 6;
   const [movimentacaoSelecionada, setMovimentacaoSelecionada] = useState<Movimentacao | null>(null);
@@ -69,7 +63,6 @@ export default function MovimentacoesPage() {
 
 
 
-  // --- LÓGICA DE FILTRAGEM DINÂMICA ---
   const movimentacoesFiltradas = filtrarMovimentacoes(
     movimentacoes,
     busca,
@@ -78,7 +71,6 @@ export default function MovimentacoesPage() {
     new Date(),
   );
 
-  // --- REGRA MATEMÁTICA DE PAGINAÇÃO (LIMITADO A 6 REGISTROS) ---
   useEffect(() => { setPaginaAtual(1); }, [busca, filtroTipo, filtroPeriodo]);
 
   const indiceUltimoItem = paginaAtual * itensPorPagina;

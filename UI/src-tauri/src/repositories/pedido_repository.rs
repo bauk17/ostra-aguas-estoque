@@ -34,9 +34,6 @@ impl PedidoRepository {
         )
     }
 
-    // ============================
-    // LISTAR PEDIDOS (JOIN CLIENTES)
-    // ============================
     pub fn listar(db: &DbState) -> Result<Vec<PedidoView>> {
 
         let conn = Repository::conn(db);
@@ -79,9 +76,6 @@ impl PedidoRepository {
         Ok(pedidos)
     }
 
-    // ============================
-    // BUSCAR POR ID
-    // ============================
     pub fn buscar_por_id(
         db: &DbState,
         id: &str,
@@ -122,9 +116,6 @@ impl PedidoRepository {
         Ok(None)
     }
 
-    // ============================
-    // CRIAR
-    // ============================
     pub fn criar(
         db: &DbState,
         pedido: &Pedido,
@@ -167,9 +158,7 @@ impl PedidoRepository {
 
         Ok(())
     }
-    // ============================
-    // ATUALIZAR
-    // ============================
+
     pub fn atualizar(
         db: &DbState,
         pedido: &Pedido,
@@ -211,9 +200,6 @@ impl PedidoRepository {
         Ok(())
     }
 
-    // ============================
-    // ALTERAR STATUS
-    // ============================
    pub fn atualizar_status(
         db: &DbState,
         id: &str,
@@ -223,10 +209,6 @@ impl PedidoRepository {
         let mut conn = db.conn.lock().unwrap();
 
         let tx = conn.transaction()?;
-
-        // =====================================================
-        // BUSCA O PEDIDO
-        // =====================================================
 
         let (status_atual, carga_id, quantidade): (
             String,
@@ -259,19 +241,11 @@ impl PedidoRepository {
         println!("Carga: {:?}", carga_id);
         println!("Quantidade pedido: {}", quantidade);
 
-        // =====================================================
-        // STATUS NÃO MUDOU
-        // =====================================================
-
         if status_atual == novo_status {
             println!("Status não mudou.");
             tx.commit()?;
             return Ok(());
         }
-
-        // =====================================================
-        // SOMENTE ENTREGUE DESCONTA DA CARGA
-        // =====================================================
 
         if novo_status.trim().to_lowercase() == "entregue" {
 
@@ -283,7 +257,6 @@ impl PedidoRepository {
                 )
             })?;
 
-            // Busca estoque restante
             let quantidade_final: Option<i64> = tx.query_row(
                 "
                 SELECT quantidade_final
@@ -305,10 +278,6 @@ impl PedidoRepository {
                 )
             })?;
 
-            // =================================================
-            // VERIFICA ESTOQUE
-            // =================================================
-
             if quantidade_final < quantidade {
                 return Err(
                     rusqlite::Error::InvalidParameterName(
@@ -320,10 +289,6 @@ impl PedidoRepository {
                     )
                 );
             }
-
-            // =================================================
-            // DESCONTA SOMENTE quantidade_final
-            // =================================================
 
             let alterados = tx.execute(
                 "
@@ -353,10 +318,6 @@ impl PedidoRepository {
                 novo_status
             );
         }
-
-        // =====================================================
-        // ATUALIZA STATUS DO PEDIDO
-        // =====================================================
 
         tx.execute(
             "
@@ -412,9 +373,6 @@ impl PedidoRepository {
     }
 
 
-    // ============================
-    // EXCLUIR
-    // ============================
     pub fn excluir(
         db: &DbState,
         id: &str,

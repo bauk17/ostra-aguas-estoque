@@ -29,7 +29,6 @@ export default function AddPedidoModal({ open, onClose, onSuccess }: Props) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // --- ESTADO ADAPTADO PARA STRING ---
   const [formData, setFormData] = useState({
     cliente_id: '',
     carga_id: '',
@@ -76,7 +75,6 @@ export default function AddPedidoModal({ open, onClose, onSuccess }: Props) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // --- RECALCULO TRATANDO AS STRINGS ---
   useEffect(() => {
     const qtd = parseInteger(formData.quantidade) ?? 0;
     const preco = parseFloat(formData.preco_unitario.replace(',', '.')) || 0;

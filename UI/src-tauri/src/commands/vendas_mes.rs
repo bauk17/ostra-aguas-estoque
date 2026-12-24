@@ -14,7 +14,6 @@ pub struct DashboardMetricas {
     pub novos_clientes: i64,
 }
 
-/// Métricas do dashboard consultadas em tempo real no banco (somente registros existentes).
 pub fn obter_metricas(db: &DbState) -> Result<DashboardMetricas, String> {
     let now = Utc::now();
     let mes_ref = format!("{:04}-{:02}", now.year(), now.month());

@@ -26,15 +26,12 @@ const ClientesPage = () => {
   const [loading, setLoading] = useState(true);
   const [filtroTexto, setFiltroTexto] = useState('');
 
-  // --- ESTADOS PARA EDIÇÃO ---
   const [clienteParaEditar, setClienteParaEditar] = useState<Cliente | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
-  // --- ESTADOS PARA PAGINAÇÃO ---
   const [paginaAtual, setPaginaAtual] = useState(1);
   const itensPorPagina = 5;
 
-  // Carrega os clientes do repositório
   const carregarClientes = async () => {
     setLoading(true);
     try {
@@ -73,26 +70,21 @@ const ClientesPage = () => {
     };
   }, []);
 
-  // Reseta para a primeira página quando o usuário filtra/pesquisa algo
   useEffect(() => {
     setPaginaAtual(1);
   }, [filtroTexto]);
 
-  // --- 1. Filtragem dinâmica ---
   const clientesFiltrados = clientes.filter(cliente => {
     const nomeBate = cliente.nome.toLowerCase().includes(filtroTexto.toLowerCase());
     const telefoneBate = cliente.telefone ? cliente.telefone.includes(filtroTexto) : false;
     return nomeBate || telefoneBate;
   });
 
-  // --- 2. Lógica Matemática da Paginação (Corte dos Itens) ---
   const indiceUltimoItem = paginaAtual * itensPorPagina;
   const indicePrimeiroItem = indiceUltimoItem - itensPorPagina;
   
-  // Lista final contendo apenas os 5 clientes da página atual
   const clientesPaginados = clientesFiltrados.slice(indicePrimeiroItem, indiceUltimoItem);
 
-  // Calcula a quantidade total de páginas
   const totalPaginas = Math.ceil(clientesFiltrados.length / itensPorPagina);
 
   async function handleDeletarCliente(id: string): Promise<void> {
@@ -198,16 +190,14 @@ const ClientesPage = () => {
         summary={`Exibindo ${clientesFiltrados.length > 0 ? indicePrimeiroItem + 1 : 0} - ${Math.min(indiceUltimoItem, clientesFiltrados.length)} de ${clientesFiltrados.length} clientes`}
       />
 
-      {/* Modal de cadastro integrado */}
       <AddClienteModal 
         open={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
         onSuccess={() => {
-          carregarClientes(); // Atualiza a tabela imediatamente após registrar
+          carregarClientes();
         }}
       />
 
-      {/* NOVO: Modal de Edição Integrado */}
       <EditClienteModal
         open={isEditModalOpen}
         cliente={clienteParaEditar}
@@ -216,7 +206,7 @@ const ClientesPage = () => {
           setClienteParaEditar(null);
         }}
         onSuccess={() => {
-          carregarClientes(); // Recarrega a tabela imediatamente após atualizar no banco
+          carregarClientes();
         }}
       />
     </>

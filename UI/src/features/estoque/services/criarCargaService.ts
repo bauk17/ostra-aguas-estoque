@@ -21,7 +21,6 @@ export async function criarCargaService(data: CriarCargaDTO) {
   const quebras = Number(data.quebras) || 0;
   const valorQuebras = Number(data.valor_quebras) || 0;
 
-  // validações
   if (!data.produto.trim()) {
     throw new Error('Produto obrigatório');
   }

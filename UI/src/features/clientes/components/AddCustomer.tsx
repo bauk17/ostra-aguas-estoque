@@ -8,13 +8,13 @@ import { ClienteFields } from './ClienteFields';
 interface Props {
   open: boolean;
   onClose: () => void;
-  onSuccess?: () => void; // Caso queira recarregar uma lista de clientes após salvar
+  onSuccess?: () => void;
 }
 
 export default function AddClienteModal({ open, onClose, onSuccess }: Props) {
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
-    nome: '', // Valor inicial do radio button
+    nome: '',
     telefone: '',
     endereco: '',
     numero: '',
@@ -39,10 +39,8 @@ export default function AddClienteModal({ open, onClose, onSuccess }: Props) {
     setLoading(true);
 
     try {
-      // Aqui você vai chamar a função correspondente do seu repository futuramente
       console.log('Dados do cliente enviados:', formData);
       
-      // Simulação de salvamento:
       await criarCliente({
         id: crypto.randomUUID(),
         ...formData,
@@ -51,7 +49,6 @@ export default function AddClienteModal({ open, onClose, onSuccess }: Props) {
 
       if (onSuccess) onSuccess();
       
-      // Reseta o form e fecha o modal
       setFormData({ nome: '', telefone: '', endereco: '', numero: '', bairro: '', observacoes: '' });
       onClose();
     } catch (error) {

@@ -57,7 +57,6 @@ pub fn criar_backup(
 
     let destino = backups_dir.join(format!("backup_{}.db", timestamp));
 
-    // Pega a conexão atual do banco
     let conn = db
         .conn
         .lock()

@@ -133,7 +133,6 @@ impl CargaRepository {
                 carga.preco_venda,
                 carga.lucro_esperado,
 
-                // Começa com o estoque completo
                 carga.quantidade,
 
                 carga.quebras,

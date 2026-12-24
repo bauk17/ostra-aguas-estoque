@@ -52,25 +52,21 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             greet,
-            // Clientes
             listar_clientes,
             buscar_cliente,
             criar_cliente,
             atualizar_cliente,
             excluir_cliente,
 
-            // Cargas
             listar_cargas,
             buscar_carga,
             criar_carga,
             excluir_carga,
 
-            // Movimentações
             listar_movimentacoes,
             criar_movimentacao,
             excluir_movimentacao,
 
-            // Pedidos
             listar_pedidos,
             buscar_pedido,
             criar_pedido,
@@ -78,17 +74,13 @@ pub fn run() {
             atualizar_status_pedido,
             excluir_pedido,
 
-            // Produtos
             listar_produtos,
             criar_produto,
             atualizar_produto,
             excluir_produto,
 
-            // Dashboard
             obter_metricas_dashboard,
             obter_vendas_mes,
-
-            // Backups 
 
             criar_backup,
             listar_backups,
@@ -98,12 +90,10 @@ pub fn run() {
             restaurar_backup,
 
 
-            // Sessão
             obter_sessao,
             entrar,
             sair,
 
-            // SYNC
             listar_sync_queue,
             reabrir_sync_queue,
             listar_falhas_sync,

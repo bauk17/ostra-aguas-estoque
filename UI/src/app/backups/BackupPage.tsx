@@ -107,12 +107,11 @@ export default function BackupsPage() {
     if (!confirmar) return;
 
     try {
-      // Resolve dinamicamente: C:\Users\Nome\AppData\Roaming\sua.app\backups\nome ou ~/.config/sua.app/backups/nome
       const configDir = await appConfigDir();
       const caminhoCompletoBackup = await join(configDir, "backups", nome);
 
       await invoke("restaurar_backup", {
-        backupPath: caminhoCompletoBackup, // 👈 Envia o caminho nativo correto do SO atual
+        backupPath: caminhoCompletoBackup,
       });
 
       alert("Backup restaurado com sucesso!\nReinicie o sistema.");
@@ -136,12 +135,11 @@ export default function BackupsPage() {
 
       if (!destino) return;
 
-      // Resolve dinamicamente o caminho de origem do backup interno
       const configDir = await appConfigDir();
       const caminhoOrigemBackup = await join(configDir, "backups", nomeArquivo);
 
       await invoke("exportar_backup", {
-        origem: caminhoOrigemBackup, // 👈 Envia a origem dinâmica
+        origem: caminhoOrigemBackup,
         destino,
       });
 

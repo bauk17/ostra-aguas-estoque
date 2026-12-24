@@ -16,7 +16,6 @@ pub struct SyncQueueItem {
     pub status: String,
 }
 
-/// Adiciona uma operação à fila de sincronização.
 pub fn adicionar(
     conn: &Connection,
     entity: &str,

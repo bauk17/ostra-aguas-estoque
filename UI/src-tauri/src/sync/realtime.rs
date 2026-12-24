@@ -149,10 +149,6 @@ async fn connect_and_listen(app: &AppHandle, mut access_token: String) -> Result
    
 
 
-    // =====================================================
-    // HEARTBEAT
-    // =====================================================
-
     let mut heartbeat =
         interval(Duration::from_secs(HEARTBEAT_INTERVAL));
 
@@ -160,23 +156,12 @@ async fn connect_and_listen(app: &AppHandle, mut access_token: String) -> Result
         MissedTickBehavior::Skip
     );
 
-    // O primeiro tick do interval acontece imediatamente.
-    // Consumimos esse primeiro tick para que o primeiro
-    // heartbeat aconteça depois de 20 segundos.
     heartbeat.tick().await;
 
     let mut heartbeat_ref: u64 = 2;
 
-    // =====================================================
-    // LOOP PRINCIPAL
-    // =====================================================
-
     loop {
         tokio::select! {
-
-            // =============================================
-            // MENSAGENS DO SUPABASE
-            // =============================================
 
             message = read.next() => {
 
@@ -236,7 +221,6 @@ async fn connect_and_listen(app: &AppHandle, mut access_token: String) -> Result
                     }
 
                     Some(Ok(_)) => {
-                        // Outros tipos de mensagem.
                     }
 
                     Some(Err(error)) => {
@@ -259,10 +243,6 @@ async fn connect_and_listen(app: &AppHandle, mut access_token: String) -> Result
                     }
                 }
             }
-
-            // =============================================
-            // HEARTBEAT
-            // =============================================
 
             _ = heartbeat.tick() => {
 
@@ -320,10 +300,6 @@ async fn connect_and_listen(app: &AppHandle, mut access_token: String) -> Result
     }
 }
 
-
-// =========================================================
-// PROCESSAMENTO DAS MENSAGENS
-// =========================================================
 
 fn inscricao_confirmada(text: &str) -> bool {
     let mensagem: Value = match serde_json::from_str(text) {
@@ -411,10 +387,6 @@ fn processar_mensagem(app: &AppHandle, text: &str,) {
 }
 
 
-// =========================================================
-// PHX JOIN
-// =========================================================
-
 fn processar_phx_reply(mensagem: &Value) {
 
     let status = mensagem
@@ -443,10 +415,6 @@ fn processar_phx_reply(mensagem: &Value) {
     }
 }
 
-
-// =========================================================
-// POSTGRES CHANGES
-// =========================================================
 
 fn processar_postgres_change(app: &AppHandle, mensagem: &Value) {
 
@@ -719,10 +687,6 @@ fn processar_postgres_change(app: &AppHandle, mensagem: &Value) {
     }
 }
 
-
-// =========================================================
-// SUPABASE PROJECT REF
-// =========================================================
 
 fn extract_project_ref(
     supabase_url: &str

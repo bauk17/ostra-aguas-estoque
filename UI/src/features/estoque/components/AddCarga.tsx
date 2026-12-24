@@ -11,7 +11,7 @@ import { criarCargaService } from '../services/criarCargaService';
 interface Props {
   open: boolean;
   onClose: () => void;
-  onSuccess: () => void; // Disparado para atualizar a lista na página pai
+  onSuccess: () => void;
   statusMsg?: string;
 }
 
@@ -21,9 +21,8 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
   const [loading, setLoading] = useState(false);
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [isLoadingProdutos, setIsLoadingProdutos] = useState(true);
-  const [erroMsg, setErroMsg] = useState<string | null>(null); // 👈 Estado para armazenar o erro do banco
+  const [erroMsg, setErroMsg] = useState<string | null>(null);
 
-  // Mantendo como strings internamente para digitação completamente livre
   const [formData, setFormData] = useState({
     produto: '',
     quantidade: '',
@@ -34,7 +33,6 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
     retornaveis: '',
   });
 
-  // Limpa o log de erro toda vez que o modal abre ou fecha
   useEffect(() => {
     if (!open) {
       setErroMsg(null);
@@ -113,9 +111,8 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
     }
 
     setLoading(true);
-    setErroMsg(null); // Reseta o erro antes de tentar uma nova inserção
+    setErroMsg(null);
 
-    // Validação e coerção de tipo estrita antes do envio ao Service/Banco
     const custo = parseFloat(formData.custo_unitario.replace(',', '.')) || 0;
     const venda = parseFloat(formData.preco_venda.replace(',', '.')) || 0;
     const valorQuebras = parseFloat(formData.valor_quebras.replace(',', '.')) || 0;
@@ -132,10 +129,8 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
         retornaveis: retornaveis,
       });
 
-      // Notifica o pai para atualizar os registros na tela
       onSuccess();
       
-      // Reseta o estado interno do modal
       setFormData({
         produto: '',
         quantidade: '',
@@ -149,7 +144,6 @@ export default function AddCargaModal({ open, onClose, onSuccess, statusMsg }: P
     }  catch (error) {
         console.error("Falha na operação de banco de dados (Cargas):", error);
         
-        // 👈 Tratamento estrito para extrair texto de qualquer tipo de retorno do backend
         if (error instanceof Error) {
           setErroMsg(`Erro (Error Instance): ${error.message}`);
         } else if (typeof error === 'string') {

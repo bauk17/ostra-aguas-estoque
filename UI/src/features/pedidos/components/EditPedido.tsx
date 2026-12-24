@@ -27,7 +27,7 @@ interface Pedido {
 
 interface Props {
   open: boolean;
-  pedido: Pedido | null; // Recebe o pedido selecionado para edição
+  pedido: Pedido | null;
   onClose: () => void;
   onSuccess?: () => void;
 }
@@ -44,7 +44,6 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // --- ESTADO ADAPTADO PARA STRING ---
   const [formData, setFormData] = useState({
     cliente_id: '',
     carga_id: '',
@@ -56,7 +55,6 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
 
   const [valorTotal, setValorTotal] = useState(18.50);
 
-  // Carrega a lista de clientes do banco
   useEffect(() => {
     if (open) {
       const buscarDados = async () => {
@@ -92,10 +90,8 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
     }
   }, [open, pedido]);
 
-  // Popula os dados do pedido no formulário quando o modal abre
   useEffect(() => {
     if (open && pedido) {
-      // Tratando caso o preço unitário não venha direto do objeto (calcula por aproximação se necessário)
       const precoUnit = pedido.preco_unitario 
         ? pedido.preco_unitario.toString() 
         : (parseFloat(pedido.valor_total.toString().replace(/[^\d,.]/g, '')) / pedido.quantidade).toFixed(2);
@@ -111,7 +107,6 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
     }
   }, [open, pedido]);
 
-  // Fecha o dropdown ao clicar fora
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -122,7 +117,6 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // --- RECALCULO DO VALOR TOTAL ---
   useEffect(() => {
     const qtd = parseInteger(formData.quantidade) ?? 0;
     const preco = parseFloat(formData.preco_unitario.replace(',', '.')) || 0;
@@ -210,7 +204,6 @@ export default function EditPedidoModal({ open, pedido, onClose, onSuccess }: Pr
     setLoading(true);
 
     try {
-      // Executa a atualização passando o ID original do pedido
       await atualizarPedido({
         id: pedido.id,
         cliente_id: formData.cliente_id,

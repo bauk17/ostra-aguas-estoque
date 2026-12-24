@@ -30,11 +30,9 @@ export default function CargasPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [cargas, setCargas] = useState<Carga[]>([]);
 
-  // Estados para filtro de data
   const [dataInicio, setDataInicio] = useState('');
   const [dataFim, setDataFim] = useState('');
 
-  // --- ESTADOS PARA PAGINAÇÃO ---
   const [paginaAtual, setPaginaAtual] = useState(1);
   const itensPorPagina = 6;
 
@@ -73,7 +71,6 @@ export default function CargasPage() {
     };
   }, []);
 
-  // --- NOVA FUNÇÃO PARA DELETAR CARGA ---
   const handleDeletarCarga = async (id: string | number) => {
     const confirmar = await confirm("Tem certeza que deseja excluir este registro de carga permanentemente?");
     if (!confirmar) return;
@@ -93,12 +90,10 @@ export default function CargasPage() {
     }
   };
 
-  // Reseta para a primeira página sempre que os filtros mudarem
   useEffect(() => {
     setPaginaAtual(1);
   }, [dataInicio, dataFim]);
 
-  // --- LÓGICA DE FILTRAGEM ---
   const cargasFiltradas = cargas.filter((carga) => {
     if (!carga.created_at) return true;
 
@@ -110,7 +105,6 @@ export default function CargasPage() {
     return true;
   });
 
-  // --- LÓGICA MATEMÁTICA DA PAGINAÇÃO ---
   const indiceUltimoItem = paginaAtual * itensPorPagina;
   const indicePrimeiroItem = indiceUltimoItem - itensPorPagina;
   const cargasPaginadas = cargasFiltradas.slice(indicePrimeiroItem, indiceUltimoItem);
