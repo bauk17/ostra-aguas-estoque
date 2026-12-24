@@ -23,8 +23,23 @@ fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
 }
 
+#[cfg(debug_assertions)]
+fn use_test_environment(config: &mut tauri::Config) {
+    config.identifier = "com.caua.estoque.teste".to_string();
+
+    for window in &mut config.app.windows {
+        window.title.push_str(" (TESTE)");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
+    let mut context = tauri::generate_context!();
+
+    #[cfg(debug_assertions)]
+    use_test_environment(context.config_mut());
+
     tauri::Builder::default()
         .setup(|app| {
             let db = DbState::new(app.handle())?;
@@ -100,6 +115,6 @@ pub fn run() {
             descartar_sync_queue,
           
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }
