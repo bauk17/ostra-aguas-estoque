@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { Stat, StatRow } from '../../components/ui/Stat';
+import { formatarEndereco } from '../../utilities/formatarEndereco';
 import { TableMessage } from '../../components/ui/TableMessage';
 import AddClienteModal from '../../features/clientes/components/AddCustomer';
 import EditClienteModal from '../../features/clientes/components/EditCustomer';
@@ -159,7 +160,7 @@ const ClientesPage = () => {
                     ID: {cliente.id.substring(0, 8).toUpperCase()}
                   </span>
                 </td>
-                <td>{cliente.endereco || 'Não informado'}</td>
+                <td>{formatarEndereco(cliente)}</td>
                 <td className="whitespace-nowrap">{cliente.telefone || 'Sem telefone'}</td>
                 <td>{new Date(cliente.created_at).toLocaleDateString('pt-BR')}</td>
                 <td className="truncate text-muted" title={cliente.observacoes}>

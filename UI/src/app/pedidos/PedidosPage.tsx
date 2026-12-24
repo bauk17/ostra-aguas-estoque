@@ -29,6 +29,7 @@ import EditPedidoModal from '../../features/pedidos/components/EditPedido';
 import { StatusMenu } from '../../features/pedidos/components/StatusMenu';
 
 import { formatarData } from '../../utilities/formatarData';
+import { formatarEndereco } from '../../utilities/formatarEndereco';
 
 import { toLocalDateKey } from '../../utilities/toLocalDateKey';
 
@@ -47,6 +48,8 @@ interface Pedido {
   cliente: string;
   tipo: 'Corporativo' | 'Residencial';
   endereco: string;
+  numero?: string | null;
+  bairro?: string | null;
   produto: string;
   quantidade: number;
   preco_unitario: number;
@@ -387,8 +390,8 @@ const alterarStatus = async (
               <tr key={pedido.id}>
                 <td>
                   <span className="block font-semibold">{pedido.cliente}</span>
-                  <span className="block truncate text-sm text-muted" title={pedido.endereco}>
-                    {pedido.endereco}
+                  <span className="block truncate text-sm text-muted" title={formatarEndereco(pedido)}>
+                    {formatarEndereco(pedido)}
                   </span>
                 </td>
                 <td>

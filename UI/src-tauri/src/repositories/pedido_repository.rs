@@ -48,6 +48,8 @@ impl PedidoRepository {
                 p.cliente_id,
                 c.nome AS cliente,
                 c.endereco AS endereco,
+                c.numero AS numero,
+                c.bairro AS bairro,
                 p.produto,
                 p.preco_unitario,
                 p.valor_total,

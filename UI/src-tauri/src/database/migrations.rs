@@ -88,7 +88,9 @@ pub fn run_migrations(conn: &Connection) -> Result<(), String> {
             telefone TEXT,
             endereco TEXT,
             created_at TEXT NOT NULL,
-            observacoes TEXT
+            observacoes TEXT,
+            numero TEXT,
+            bairro TEXT
         );
 
         CREATE TABLE IF NOT EXISTS movimentacoes (
@@ -141,6 +143,8 @@ pub fn run_migrations(conn: &Connection) -> Result<(), String> {
         "observacoes",
         "TEXT"
     )?;
+    add_column_if_not_exists(conn, "clientes", "numero", "TEXT")?;
+    add_column_if_not_exists(conn, "clientes", "bairro", "TEXT")?;
 
     conn.execute(
     "

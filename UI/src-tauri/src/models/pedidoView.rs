@@ -12,6 +12,10 @@ pub struct PedidoView {
 
     pub endereco: Option<String>,
 
+    pub numero: Option<String>,
+
+    pub bairro: Option<String>,
+
     pub produto: String,
 
     pub preco_unitario: f64,
@@ -44,6 +48,10 @@ impl PedidoView {
             cliente: row.get("cliente")?,
 
             endereco: row.get("endereco")?,
+
+            numero: row.get("numero")?,
+
+            bairro: row.get("bairro")?,
 
             produto: row.get("produto")?,
 

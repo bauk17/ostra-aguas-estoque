@@ -21,6 +21,8 @@ impl ClienteRepository {
                 nome,
                 telefone,
                 endereco,
+                numero,
+                bairro,
                 observacoes,
                 created_at
             FROM clientes
@@ -54,6 +56,8 @@ impl ClienteRepository {
                 nome,
                 telefone,
                 endereco,
+                numero,
+                bairro,
                 observacoes,
                 created_at
             FROM clientes
@@ -95,6 +99,8 @@ impl ClienteRepository {
                 nome = ?,
                 telefone = ?,
                 endereco = ?,
+                numero = ?,
+                bairro = ?,
                 observacoes = ?
             WHERE id = ?
             ",
@@ -102,6 +108,8 @@ impl ClienteRepository {
                 cliente.nome,
                 cliente.telefone,
                 cliente.endereco,
+                cliente.numero,
+                cliente.bairro,
                 cliente.observacoes,
                 cliente.id
             ],
@@ -142,16 +150,20 @@ impl ClienteRepository {
                 nome,
                 telefone,
                 endereco,
+                numero,
+                bairro,
                 observacoes,
                 created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ",
             params![
                 cliente.id,
                 cliente.nome,
                 cliente.telefone,
                 cliente.endereco,
+                cliente.numero,
+                cliente.bairro,
                 cliente.observacoes,
                 cliente.created_at
             ],
@@ -171,6 +183,8 @@ impl ClienteRepository {
                 nome = ?,
                 telefone = ?,
                 endereco = ?,
+                numero = ?,
+                bairro = ?,
                 observacoes = ?
             WHERE id = ?
             ",
@@ -178,6 +192,8 @@ impl ClienteRepository {
                 cliente.nome,
                 cliente.telefone,
                 cliente.endereco,
+                cliente.numero,
+                cliente.bairro,
                 cliente.observacoes,
                 cliente.id,
             ],

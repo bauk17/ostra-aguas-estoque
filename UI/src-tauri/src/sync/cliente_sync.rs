@@ -162,6 +162,18 @@ fn converter_cliente(
         .map(String::from);
 
 
+    let numero = record
+        .get("numero")
+        .and_then(Value::as_str)
+        .map(String::from);
+
+
+    let bairro = record
+        .get("bairro")
+        .and_then(Value::as_str)
+        .map(String::from);
+
+
     let observacoes = record
         .get("observacoes")
         .and_then(Value::as_str)
@@ -183,6 +195,8 @@ fn converter_cliente(
         nome,
         telefone,
         endereco,
+        numero,
+        bairro,
         observacoes,
         created_at,
     })

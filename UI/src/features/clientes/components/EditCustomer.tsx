@@ -27,6 +27,8 @@ export default function EditClienteModal({
     nome: '',
     telefone: '',
     endereco: '',
+    numero: '',
+    bairro: '',
     observacoes: '',
   });
 
@@ -37,6 +39,8 @@ export default function EditClienteModal({
         nome: cliente.nome || '',
         telefone: cliente.telefone || '',
         endereco: cliente.endereco || '',
+        numero: cliente.numero || '',
+        bairro: cliente.bairro || '',
         observacoes: cliente.observacoes || '',
       });
     }
@@ -73,6 +77,8 @@ export default function EditClienteModal({
         nome: formData.nome.trim(),
         telefone: formData.telefone.trim(), 
         endereco: formData.endereco.trim(),
+        numero: formData.numero.trim() || (cliente.numero ? '' : undefined),
+        bairro: formData.bairro.trim() || (cliente.bairro ? '' : undefined),
         observacoes: formData.observacoes.trim() || undefined,
         created_at: cliente.created_at,
       };

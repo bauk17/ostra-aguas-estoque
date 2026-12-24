@@ -17,6 +17,8 @@ export default function AddClienteModal({ open, onClose, onSuccess }: Props) {
     nome: '', // Valor inicial do radio button
     telefone: '',
     endereco: '',
+    numero: '',
+    bairro: '',
     observacoes: '',
   });
 
@@ -50,7 +52,7 @@ export default function AddClienteModal({ open, onClose, onSuccess }: Props) {
       if (onSuccess) onSuccess();
       
       // Reseta o form e fecha o modal
-      setFormData({ nome: '', telefone: '', endereco: '', observacoes: '' });
+      setFormData({ nome: '', telefone: '', endereco: '', numero: '', bairro: '', observacoes: '' });
       onClose();
     } catch (error) {
       console.error('Erro ao salvar cliente:', error);

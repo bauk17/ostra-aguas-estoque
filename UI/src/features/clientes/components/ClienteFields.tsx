@@ -6,6 +6,8 @@ interface ClienteFieldsProps {
     nome: string;
     telefone: string;
     endereco: string;
+    numero: string;
+    bairro: string;
     observacoes: string;
   };
   onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
@@ -55,10 +57,36 @@ export function ClienteFields({
           onChange={onChange}
           disabled={disabled}
           required={isContactRequired}
-          placeholder="Rua, Número, Bairro, Cidade, Ponto de referência..."
+          placeholder="Rua, avenida, ponto de referência..."
           className="form-control resize-none"
         />
       </Field>
+
+      <div className="grid grid-cols-[1fr_2fr] gap-4">
+        <Field label="Número">
+          <input
+            name="numero"
+            type="text"
+            value={values.numero}
+            onChange={onChange}
+            disabled={disabled}
+            placeholder="Ex: 120"
+            className="form-control"
+          />
+        </Field>
+
+        <Field label="Bairro">
+          <input
+            name="bairro"
+            type="text"
+            value={values.bairro}
+            onChange={onChange}
+            disabled={disabled}
+            placeholder="Ex: Centro"
+            className="form-control"
+          />
+        </Field>
+      </div>
 
       <Field label="Observações">
         <textarea

@@ -34,7 +34,16 @@ static SYNCED_TABLES: [SyncedTable; 4] = [
   SyncedTable {
     name: "clientes",
     ui_event: "cliente-sync",
-    columns: &["id", "nome", "telefone", "endereco", "observacoes", "created_at"],
+    columns: &[
+      "id",
+      "nome",
+      "telefone",
+      "endereco",
+      "numero",
+      "bairro",
+      "observacoes",
+      "created_at",
+    ],
   },
   SyncedTable {
     name: "cargas",
@@ -337,6 +346,8 @@ mod tests {
       "nome": nome,
       "telefone": null,
       "endereco": "Rua A",
+      "numero": "10",
+      "bairro": "Centro",
       "observacoes": "obs",
       "created_at": "2026-01-01T00:00:00+00:00"
     })
@@ -488,5 +499,28 @@ mod tests {
 
     sync_queue::marcar_como_enviada(&conn, conn.last_insert_rowid()).unwrap();
     assert!(queued_state != read_queue_state(&conn).unwrap());
+  }
+
+  #[test]
+  fn deve_guardar_numero_e_bairro_sem_enviar_os_desconhecidos() {
+    let mut conn = create_connection();
+    let columns = "SELECT id, nome, telefone, endereco, numero, bairro, observacoes, created_at FROM clientes";
+
+    apply_snapshots(&mut conn, &[snapshot(0, vec![cliente("c1", "Ana")])]).unwrap();
+
+    let mut registro = conn
+      .query_row(columns, [], crate::models::cliente::Cliente::from_row)
+      .unwrap();
+
+    assert_eq!(registro.numero.as_deref(), Some("10"));
+    assert_eq!(registro.bairro.as_deref(), Some("Centro"));
+
+    registro.numero = None;
+    registro.bairro = Some(String::new());
+
+    let payload = serde_json::to_value(&registro).unwrap();
+
+    assert!(payload.get("numero").is_none());
+    assert_eq!(payload["bairro"], "");
   }
 }

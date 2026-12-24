@@ -3,6 +3,8 @@ export type PedidoRow = {
     cliente_id: string;
     cliente: string;
     endereco: string;
+    numero?: string | null;
+    bairro?: string | null;
     produto: string;
     preco_unitario: number;
     valor_total: number;
