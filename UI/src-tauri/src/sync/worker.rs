@@ -3,6 +3,7 @@ use tauri::{Emitter, Manager, State};
 
 use crate::database::connection::DbState;
 use crate::sync::initial_pull;
+use crate::sync::session;
 use crate::sync::supabase::{ResultadoExclusao, SupabaseClient};
 use crate::sync::sync_queue;
 
@@ -13,6 +14,7 @@ pub struct ExclusaoRecusada {
 
 pub async fn processar_proxima_operacao(
     db: State<'_, DbState>,
+    access_token: &str,
 ) -> Result<Option<ExclusaoRecusada>, String> {
     let item = {
         let conn = db.conn.lock().unwrap();
@@ -61,7 +63,7 @@ pub async fn processar_proxima_operacao(
         None => None,
     };
 
-    let supabase = SupabaseClient::new()?;
+    let supabase = SupabaseClient::new(access_token)?;
 
     let resultado = async {
         let payload = match item.payload.as_deref() {
@@ -83,7 +85,7 @@ pub async fn processar_proxima_operacao(
             None => None,
         };
 
-        let supabase = SupabaseClient::new()?;
+        let supabase = SupabaseClient::new(access_token)?;
 
         match item.operation.as_str() {
             "INSERT" => {
@@ -213,6 +215,21 @@ fn avisar_exclusao_recusada(
     }
 }
 
+async fn processar_fila_com_sessao(app: &tauri::AppHandle) -> Result<(), String> {
+    let Some(access_token) = session::current_access_token(app).await? else {
+        return Ok(());
+    };
+
+    let db = app.state::<DbState>();
+    let recusada = processar_proxima_operacao(db, &access_token).await?;
+
+    if let Some(recusada) = recusada {
+        avisar_exclusao_recusada(app, &recusada);
+    }
+
+    Ok(())
+}
+
 pub async fn iniciar_worker(
     app: tauri::AppHandle,
 ) {
@@ -226,14 +243,8 @@ pub async fn iniciar_worker(
     }
 
     loop {
-        let db = app.state::<DbState>();
-
-        match processar_proxima_operacao(db).await {
-            Ok(Some(recusada)) => avisar_exclusao_recusada(&app, &recusada),
-            Ok(None) => {}
-            Err(error) => {
-                eprintln!("[SYNC] Erro ao processar fila: {}", error);
-            }
+        if let Err(error) = processar_fila_com_sessao(&app).await {
+            eprintln!("[SYNC] Erro ao processar fila: {}", error);
         }
 
         tokio::time::sleep(

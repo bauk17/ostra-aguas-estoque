@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use reqwest::{
-    header::{HeaderMap, HeaderValue},
+    header::{HeaderMap, HeaderValue, AUTHORIZATION},
     Client,
 };
 use serde_json::Value;
@@ -31,8 +31,13 @@ pub struct SupabaseClient {
 }
 
 impl SupabaseClient {
-    pub fn new() -> Result<Self, String> {
+    pub fn new(access_token: &str) -> Result<Self, String> {
+        let mut authorization = HeaderValue::from_str(&format!("Bearer {access_token}"))
+            .map_err(|_| "[SUPABASE] Token de sessão inválido.".to_string())?;
+        authorization.set_sensitive(true);
+
         let mut headers = HeaderMap::new();
+        headers.insert(AUTHORIZATION, authorization);
         headers.insert("x-app-origin", HeaderValue::from_static("desktop"));
 
         let client = Client::builder()

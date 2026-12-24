@@ -13,9 +13,15 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { BottleIcon } from '../ui/BottleIcon';
+import { SignOutButton } from './SignOutButton';
 import { UpdatePanel } from './UpdatePanel';
 
-export const Sidebar = () => {
+interface SidebarProps {
+  userEmail: string | null;
+  onSignedOut: () => Promise<void>;
+}
+
+export const Sidebar = ({ userEmail, onSignedOut }: SidebarProps) => {
   const { isDark, toggleTheme } = useTheme();
 
   return (
@@ -39,14 +45,17 @@ export const Sidebar = () => {
       </nav>
 
       <div className="mt-4 space-y-2">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="flex h-11 w-full items-center gap-3 rounded-[10px] px-3 transition-colors hover:bg-tint"
-        >
-          {isDark ? <Sun size={20} /> : <Moon size={20} />}
-          {isDark ? 'Modo claro' : 'Modo escuro'}
-        </button>
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex h-11 min-w-0 flex-1 items-center gap-3 whitespace-nowrap rounded-[10px] pl-3 pr-1 transition-colors hover:bg-tint"
+          >
+            {isDark ? <Sun size={20} /> : <Moon size={20} />}
+            {isDark ? 'Modo claro' : 'Modo escuro'}
+          </button>
+          {userEmail && <SignOutButton email={userEmail} onSignedOut={onSignedOut} />}
+        </div>
 
         <UpdatePanel />
       </div>

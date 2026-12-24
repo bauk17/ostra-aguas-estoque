@@ -5,7 +5,9 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{
-  backup::salvar_copia_do_banco, database::connection::DbState, sync::supabase::SupabaseClient,
+  backup::salvar_copia_do_banco,
+  database::connection::DbState,
+  sync::{session, supabase::SupabaseClient},
 };
 
 const MAX_ATTEMPTS: usize = 10;
@@ -82,7 +84,10 @@ static SYNCED_TABLES: [SyncedTable; 4] = [
 
 pub async fn run(app: &AppHandle) -> Result<(), String> {
   let db = app.state::<DbState>();
-  let supabase = SupabaseClient::new()?;
+  let access_token = session::current_access_token(app)
+    .await?
+    .ok_or_else(|| "[SYNC] Sessão encerrada antes da carga inicial.".to_string())?;
+  let supabase = SupabaseClient::new(&access_token)?;
 
   for _ in 0..MAX_ATTEMPTS {
     let state_before = {

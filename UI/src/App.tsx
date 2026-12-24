@@ -8,10 +8,13 @@ import PedidosPage from "./app/pedidos/PedidosPage";
 import ProdutosPage from "./app/produtos/ProdutosPage";
 import MovimentacoesPage from "./app/movimentacoes/MovimentacoesPage";
 import BackupPage from "./app/backups/BackupPage";
+import LoginPage from "./app/login/LoginPage";
+import { useSession } from "./hooks/useSession";
 import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 
 function App() {
+  const { session, loadError, reloadSession } = useSession();
 
   useEffect(() => {
     const listener = listen<{ mensagem: string }>("exclusao-recusada", ({ payload }) => {
@@ -23,10 +26,26 @@ function App() {
     };
   }, []);
 
+  if (loadError) {
+    return (
+      <p role="alert" className="p-9 text-danger">
+        Não foi possível abrir o app: {loadError}
+      </p>
+    );
+  }
+
+  if (!session) {
+    return null;
+  }
+
+  if (session.login_obrigatorio && !session.email) {
+    return <LoginPage onSignedIn={reloadSession} />;
+  }
+
   return (
     <BrowserRouter>
       <div className="flex min-h-screen bg-canvas text-ink">
-        <Sidebar />
+        <Sidebar userEmail={session.email} onSignedOut={reloadSession} />
 
         <main className="ml-52 min-w-0 flex-1 px-9 py-8">
           <Routes>

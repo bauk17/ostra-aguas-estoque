@@ -12,6 +12,7 @@ use commands::cliente::*;
 use commands::movimentacao::*;
 use commands::pedido::*;
 use commands::produto::*;
+use commands::sessao::*;
 use commands::vendas_mes::{obter_metricas_dashboard, obter_vendas_mes};
 use tauri::Manager;
 use database::connection::DbState;
@@ -28,6 +29,7 @@ pub fn run() {
         .setup(|app| {
             let db = DbState::new(app.handle())?;
             app.manage(db);
+            app.manage(sync::session::SessionManager::load(app.handle())?);
 
             if !sync::supabase::SYNC_ENABLED {
                 println!("[SYNC] Sincronização desligada nesta versão.");
@@ -95,6 +97,11 @@ pub fn run() {
             importar_backup,
             restaurar_backup,
 
+
+            // Sessão
+            obter_sessao,
+            entrar,
+            sair,
 
             // SYNC
             listar_sync_queue,

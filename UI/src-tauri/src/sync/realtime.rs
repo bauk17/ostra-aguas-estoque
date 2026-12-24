@@ -20,6 +20,8 @@ use crate::sync::movimentacao_sync;
 
 use crate::sync::initial_pull;
 
+use crate::sync::session;
+
 
 const HEARTBEAT_INTERVAL: u64 = 20;
 
@@ -33,7 +35,20 @@ const TABLES: [&str; 4] = [
 pub fn start_listener(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
-            match connect_and_listen(&app).await {
+            let access_token = match session::current_access_token(&app).await {
+                Ok(Some(access_token)) => access_token,
+                Ok(None) => {
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    continue;
+                }
+                Err(error) => {
+                    eprintln!("[SUPABASE] {}", error);
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    continue;
+                }
+            };
+
+            match connect_and_listen(&app, access_token).await {
                 Ok(_) => {
                     println!(
                         "[SUPABASE] Connection closed. Reconnecting..."
@@ -57,7 +72,7 @@ pub fn start_listener(app: AppHandle) {
     });
 }
 
-async fn connect_and_listen(app: &AppHandle) -> Result<(), String> {
+async fn connect_and_listen(app: &AppHandle, mut access_token: String) -> Result<(), String> {
     let project_ref = extract_project_ref(SUPABASE_URL)?;
 
     let websocket_url = format!(
@@ -103,6 +118,7 @@ async fn connect_and_listen(app: &AppHandle) -> Result<(), String> {
         "topic": topic,
         "event": "phx_join",
         "payload": {
+            "access_token": access_token,
             "config": {
                 "broadcast": {
                     "ack": false,
@@ -249,6 +265,29 @@ async fn connect_and_listen(app: &AppHandle) -> Result<(), String> {
             // =============================================
 
             _ = heartbeat.tick() => {
+
+                match session::current_access_token(app).await {
+                    Ok(None) => return Ok(()),
+                    Ok(Some(current_token)) if current_token != access_token => {
+                        let token_message = json!({
+                            "topic": topic,
+                            "event": "access_token",
+                            "payload": { "access_token": current_token },
+                            "ref": heartbeat_ref.to_string(),
+                            "join_ref": join_ref
+                        });
+
+                        heartbeat_ref += 1;
+                        access_token = current_token;
+
+                        write
+                            .send(Message::Text(token_message.to_string().into()))
+                            .await
+                            .map_err(|e| format!("Failed to send access_token: {:?}", e))?;
+                    }
+                    Ok(Some(_)) => {}
+                    Err(error) => eprintln!("[SUPABASE] {}", error),
+                }
 
                 let heartbeat_message = json!({
                     "topic": "phoenix",
